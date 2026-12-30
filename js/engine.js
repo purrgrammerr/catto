@@ -147,8 +147,7 @@
     this.feverTimer = 0;
     this.FEVER_DURATION = 4.2;
     this.prevConfig = null;
-    this.biomeTransition = 1;
-    this.biomeFadeDuration = 1.45;
+    this.biomeSplitX = 0;
     this.runCompletedItems = [];
     this.lastRunReward = null;
     this.speechBubble = { text: '', timer: 0 };
@@ -481,7 +480,7 @@
     }
 
     this.prevConfig = this.config;
-    this.biomeTransition = 0;
+    this.biomeSplitX = this.width;
     this.level += 1;
     this.miceCollected = 0;
     this.config = this.getSafeConfig(this.level);
@@ -558,7 +557,7 @@
   GameEngine.prototype.completeTomcatReunion = function () {
     this.reunion.active = false;
     this.prevConfig = this.config;
-    this.biomeTransition = 0;
+    this.biomeSplitX = this.width;
     this.level = 6;
     this.miceCollected = 0;
     this.config = this.getSafeConfig(this.level);
@@ -623,7 +622,7 @@
     if (this.state !== 'playing' || this.reunion.active || this.undergroundTimer > 0) return;
     var groundY = this.getGroundY();
 
-    this.undergroundTimer = 6.5;
+    this.undergroundTimer = 16.0;
     this.butterflyCarryTimer = 0;
     this.burrows = [];
     this.obstacles = [];
@@ -911,10 +910,10 @@
     this.score += ((speed * dt) / 36) * feverMult;
     this.checkBestScore();
 
-    // Smooth biome cross-fade progress
-    if (this.biomeTransition < 1) {
-      this.biomeTransition = Math.min(1, this.biomeTransition + dt / this.biomeFadeDuration);
-      if (this.biomeTransition >= 1) {
+    // Natural horizontal world-seam wipe: new landscape scrolls in physically from the right!
+    if (this.biomeSplitX > 0) {
+      this.biomeSplitX = Math.max(0, this.biomeSplitX - speed * 1.15 * dt);
+      if (this.biomeSplitX <= 0) {
         this.prevConfig = null;
       }
     }
@@ -1145,8 +1144,14 @@
     // Update obstacles & check collisions
     this.updateObstacles(dt, speed);
 
-    // Update mini mice, power-ups & butterflies
+    // Update mini mice, power-ups & butterflies (guard in case Level 5 reunion starts mid-loop!)
     this.updateMice(dt, speed);
+    if (this.reunion.active) {
+      this.updateParticles(dt);
+      this.updateFloatingTexts(dt);
+      this.notifyHUD();
+      return;
+    }
     this.updatePowerups(dt, speed);
     this.updateButterflies(dt, speed);
 
@@ -1824,6 +1829,7 @@
 
     for (var i = this.mice.length - 1; i >= 0; i--) {
       var m = this.mice[i];
+      if (!m) continue;
       m.x -= speed * dt;
 
       // Mouse Magnet pull when Yarn Ball is active!
@@ -1854,8 +1860,9 @@
 
       var mBox = { x: m.x - 4, y: m.y - 4, w: m.w + 8, h: m.h + 8 };
       if (this.rectsOverlap(catPickupBox, mBox) || (tomcatBox && this.rectsOverlap(tomcatBox, mBox))) {
-        this.collectMouse(m);
         this.mice.splice(i, 1);
+        this.collectMouse(m);
+        if (this.reunion.active) return;
       }
     }
   };
@@ -2060,21 +2067,45 @@
       );
     }
 
-    // 1 & 2. Biome background + ground with silky-smooth cross-fade (OR cozy Underground Tunnel!)
+    // 1 & 2. Biome background + ground with natural horizontal world-seam wipe (OR cozy Underground Tunnel!)
     if (this.undergroundTimer > 0 && this.sprites && typeof this.sprites.drawUndergroundScene === 'function') {
       this.sprites.drawUndergroundScene(ctx, w, h, this.scrollX, this.time);
+      // Draw approaching bright sunlit exit shaft during the last 2.2 seconds underground!
+      if (this.undergroundTimer <= 2.2) {
+        var exitProg = 1 - (this.undergroundTimer / 2.2);
+        var exitX = Math.round(w - exitProg * (w - this.cat.x - 10));
+        var uGroundY = this.getGroundY();
+        ctx.save();
+        var beamGrad = ctx.createLinearGradient(0, 0, 0, uGroundY);
+        beamGrad.addColorStop(0, 'rgba(255, 245, 190, 0.72)');
+        beamGrad.addColorStop(1, 'rgba(255, 235, 150, 0.12)');
+        ctx.fillStyle = beamGrad;
+        ctx.fillRect(exitX, 0, 88, uGroundY);
+        ctx.fillStyle = '#fff5c2';
+        ctx.fillRect(exitX + 6, 0, 76, 10);
+        ctx.restore();
+      }
     } else {
-      if (this.prevConfig && this.biomeTransition < 1) {
+      if (this.prevConfig && this.biomeSplitX > 0) {
+        var sx = Math.round(this.biomeSplitX);
+        // Old landscape on the left of the seam
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, sx, h);
+        ctx.clip();
         if (typeof this.prevConfig.drawBackground === 'function') {
           this.prevConfig.drawBackground(ctx, w, h, this.scrollX, this.time);
         }
         if (typeof this.prevConfig.drawGround === 'function') {
           this.prevConfig.drawGround(ctx, w, h, this.scrollX, this.time);
         }
-        var tFade = this.biomeTransition;
-        var smoothAlpha = tFade * tFade * (3 - 2 * tFade);
+        ctx.restore();
+
+        // New landscape scrolling in naturally from the right of the seam
         ctx.save();
-        ctx.globalAlpha = smoothAlpha;
+        ctx.beginPath();
+        ctx.rect(sx, 0, w - sx, h);
+        ctx.clip();
         if (this.config && typeof this.config.drawBackground === 'function') {
           this.config.drawBackground(ctx, w, h, this.scrollX, this.time);
         }
@@ -2082,6 +2113,15 @@
           this.config.drawGround(ctx, w, h, this.scrollX, this.time);
         }
         ctx.restore();
+
+        // Soft vertical atmospheric mist feather along the border seam
+        var featherW = 54;
+        var mistGrad = ctx.createLinearGradient(sx - featherW, 0, sx + featherW, 0);
+        mistGrad.addColorStop(0, 'rgba(255, 250, 235, 0)');
+        mistGrad.addColorStop(0.5, 'rgba(255, 250, 235, 0.34)');
+        mistGrad.addColorStop(1, 'rgba(255, 250, 235, 0)');
+        ctx.fillStyle = mistGrad;
+        ctx.fillRect(sx - featherW, 0, featherW * 2, h - 76);
       } else {
         if (this.config && typeof this.config.drawBackground === 'function') {
           this.config.drawBackground(ctx, w, h, this.scrollX, this.time);

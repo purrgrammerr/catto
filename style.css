@@ -48,9 +48,9 @@ body {
   display: none !important;
 }
 
-/* Main Arcade Frame */
+/* Main Arcade Frame (generous size on PC, crisp 16:9 canvas) */
 .arcade-shell {
-  width: min(100%, 1020px);
+  width: min(97vw, 1380px);
   max-height: 100dvh;
   display: flex;
   flex-direction: column;
@@ -234,7 +234,7 @@ body {
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
-  max-height: calc(100dvh - 122px);
+  max-height: calc(100dvh - 104px);
   margin: 0 auto;
   background: #0a0c1c;
   border: 3px solid #45519e;
