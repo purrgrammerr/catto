@@ -241,7 +241,6 @@
         if (st.skiActive) badges.push('🎿 Lyže ' + Math.ceil(st.skiTimer) + 's');
         if (st.feverActive) badges.push('MŇAU RUSH!');
         if (st.comboMult > 1) badges.push('×' + st.comboMult);
-        if (st.hasShield) badges.push('Štít');
         if (st.magnetTimer > 0) badges.push('Magnet ' + Math.ceil(st.magnetTimer) + 's');
         if (st.tomcatActive) badges.push('S kocourem');
         var statusText = badges.join(' • ');
@@ -249,7 +248,7 @@
           lastRenderedStatusKey = statusText;
           hudStatus.textContent = statusText;
           hudStatus.classList.toggle('hidden', !statusText);
-          hudStatus.classList.toggle('partner', !!st.tomcatActive && !st.hasShield && st.magnetTimer <= 0 && !st.feverActive);
+          hudStatus.classList.toggle('partner', !!st.tomcatActive && st.magnetTimer <= 0 && !st.feverActive);
         }
       }
     }

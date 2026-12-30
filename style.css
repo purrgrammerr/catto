@@ -1741,3 +1741,63 @@ kbd {
     grid-template-columns: repeat(4, 1fr);
   }
 }
+
+
+/* Political Blank Map ("Slepá mapa") Zoom Toggle & Country Polygons */
+.map-view-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.map-view-btn {
+  padding: 6px 12px;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: #14193d;
+  border: 2px solid #353f82;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.map-view-btn:hover {
+  color: #ffffff;
+  background: #222a63;
+}
+
+.map-view-btn.active {
+  color: #161326;
+  background: linear-gradient(180deg, #ffbe76 0%, #ff9f43 100%);
+  border-color: #ffe0b2;
+}
+
+.world-map-stage {
+  background: #b6cfe4;
+  border-color: #4c5ea8;
+}
+
+.world-map-country {
+  cursor: pointer;
+  outline: none;
+  transition: filter 0.12s ease, stroke-width 0.12s ease;
+}
+
+.world-map-country.locked:hover,
+.world-map-country.locked:focus-visible {
+  fill: #bfc8d4;
+}
+
+.world-map-country.unlocked:hover,
+.world-map-country.unlocked:focus-visible {
+  filter: brightness(1.12);
+}
+
+.world-map-country.selected {
+  stroke: #ffd95a;
+  stroke-width: 1.6;
+  filter: brightness(1.12);
+}

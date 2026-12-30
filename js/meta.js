@@ -53,8 +53,8 @@
     },
     {
       id: 'starter',
-      label: 'Startovní výbava',
-      desc: 'Štít na startu a více Tlapek z každého běhu',
+      label: 'Zlaté tlapky',
+      desc: 'Více Tlapek z každého běhu (+20 % / +40 % / +65 %)',
       maxLevel: 3,
       costs: [280, 560, 950]
     }
@@ -682,8 +682,8 @@
       powerupFreqMult: Math.max(0.65, round2(1 - lLvl * 0.06)),
       comboWindow: round2(2.8 + cLvl * 0.45),
       feverChargeMult: round2(1 + cLvl * 0.12),
-      startWithShield: sLvl >= 1,
-      coinMult: round2(1 + sLvl * 0.20)
+      startWithShield: false,
+      coinMult: sLvl === 0 ? 1 : (sLvl === 1 ? 1.2 : (sLvl === 2 ? 1.4 : 1.65))
     };
   }
 

@@ -324,8 +324,7 @@
     this.maxComboThisRun = 0;
     this.comboTimer = 0;
     this.magnetTimer = 0;
-    var bonuses = this.getMetaBonuses();
-    this.hasShield = !!bonuses.startWithShield;
+    this.hasShield = false;
     this.feverCharge = 0;
     this.feverTimer = 0;
     this.prevConfig = null;
@@ -1828,10 +1827,10 @@
         } else {
           var bonuses = this.getMetaBonuses();
           this.magnetTimer = bonuses.magnetDuration || 6.5;
-          this.hasShield = true;
-          this.addFloatingText(pw.x, pw.y - 10, 'MAGNET + ŠTÍT!', '#ff99cc', 1.25);
+          this.hasShield = false;
+          this.addFloatingText(pw.x, pw.y - 10, 'MAGNET! 🧶', '#66f7ff', 1.25);
           this.showSpeech('Klubíčko!', 1.0);
-          this.spawnSparkles(pw.x + 18, pw.y + 15, 14, '#ff99cc');
+          this.spawnSparkles(pw.x + 18, pw.y + 15, 14, '#66f7ff');
         }
         if (this.audio && typeof this.audio.playPowerup === 'function') {
           this.audio.playPowerup();
@@ -2051,21 +2050,6 @@
   };
 
   GameEngine.prototype.handlePlayerHit = function () {
-    // Yarn Ball Shield absorbs 1 hit cleanly!
-    if (this.hasShield) {
-      this.hasShield = false;
-      this.cat.invulnTimer = 1.2;
-      this.shakeTimer = 0.16;
-      this.shakeMagnitude = 5;
-      this.spawnSparkles(this.cat.x + this.cat.w * 0.5, this.cat.y + this.cat.h * 0.5, 14, '#ff99cc');
-      this.addFloatingText(this.cat.x + 10, this.cat.y - 12, 'ŠTÍT OCHRÁNIL!', '#ff99cc', 1.1);
-      if (this.audio && typeof this.audio.playShieldBreak === 'function') {
-        this.audio.playShieldBreak();
-      }
-      this.notifyHUD();
-      return;
-    }
-
     this.combo = 0;
     this.comboTimer = 0;
     this.lives = Math.max(0, this.lives - 1);
@@ -2696,10 +2680,10 @@
           );
           ctx.restore();
         } else {
-          // Subtle non-circle glint for Shield / Magnet (no bubble circle!)
-          if ((this.hasShield || this.magnetTimer > 0) && this.state === 'playing') {
+          // Subtle non-circle glint for Magnet (no shield or bubble circle!)
+          if (this.magnetTimer > 0 && this.state === 'playing') {
             ctx.save();
-            ctx.shadowColor = this.hasShield ? '#ff85c0' : '#66f7ff';
+            ctx.shadowColor = '#66f7ff';
             ctx.shadowBlur = 8;
             this.sprites.drawCat(
               ctx,
