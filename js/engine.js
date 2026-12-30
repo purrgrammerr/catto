@@ -1,0 +1,1127 @@
+(function () {
+  'use strict';
+
+  window.Catto = window.Catto || {};
+
+  var BEST_SCORE_KEY = 'catto_best_score_v1';
+
+  // Dimensions for each obstacle type (tuned for fair, crisp readability on 960x540)
+  var OBSTACLE_DIMS = {
+    // Ground obstacles
+    box: { w: 46, h: 46, aerial: false },
+    bush: { w: 54, h: 40, aerial: false },
+    fence: { w: 58, h: 48, aerial: false },
+    mushroom: { w: 44, h: 44, aerial: false },
+    stump: { w: 52, h: 40, aerial: false },
+    trashcan: { w: 44, h: 52, aerial: false },
+    hydrant: { w: 38, h: 48, aerial: false },
+    cactus: { w: 44, h: 56, aerial: false },
+    rock: { w: 52, h: 40, aerial: false },
+    snowdrift: { w: 60, h: 36, aerial: false },
+    icicle: { w: 40, h: 52, aerial: false },
+    crystal: { w: 46, h: 54, aerial: false },
+    // Aerial obstacles
+    bird: { w: 48, h: 34, aerial: true },
+    bat: { w: 48, h: 34, aerial: true },
+    plane: { w: 58, h: 34, aerial: true },
+    ufo: { w: 60, h: 36, aerial: true }
+  };
+
+  var CONFETTI_COLORS = [
+    '#ff9f43', '#ffd95a', '#ff6b7a', '#5ce1a6', '#70a1ff', '#d980fa', '#ffffff'
+  ];
+
+  function randRange(min, max) {
+    return min + Math.random() * (max - min);
+  }
+
+  function pickRandom(arr) {
+    if (!arr || arr.length === 0) return null;
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  function loadBestScore() {
+    try {
+      var val = parseInt(window.localStorage.getItem(BEST_SCORE_KEY), 10);
+      return isNaN(val) || val < 0 ? 0 : val;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function saveBestScore(score) {
+    try {
+      window.localStorage.setItem(BEST_SCORE_KEY, String(Math.floor(score)));
+    } catch (e) {
+      // Ignore storage errors in restricted environments
+    }
+  }
+
+  function GameEngine(canvas, callbacks) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.width = canvas.width;
+    this.height = canvas.height;
+    this.callbacks = callbacks || {};
+
+    this.sprites = window.Catto.Sprites;
+    this.biomes = window.Catto.Biomes;
+    this.audio = window.Catto.Audio;
+
+    // Physics tuning
+    this.GRAVITY = 2180;
+    this.FALL_GRAVITY_MULT = 1.15;
+    this.SHORT_HOP_CUT = 0.56;
+    this.JUMP_VEL = -745;
+    this.DOUBLE_JUMP_VEL = -675;
+    this.COYOTE_TIME = 0.09; // 90ms
+    this.JUMP_BUFFER_TIME = 0.10; // 100ms
+    this.MAX_JUMPS = 2;
+    this.HITBOX_INSET = 0.18;
+
+    // State
+    this.state = 'start'; // 'start' | 'playing' | 'paused' | 'gameover'
+    this.level = 1;
+    this.config = this.getSafeConfig(1);
+    this.score = 0;
+    this.bestScore = loadBestScore();
+    this.isNewRecord = false;
+    this.maxLives = 3;
+    this.lives = this.maxLives;
+    this.miceCollected = 0;
+    this.totalMiceCollected = 0;
+
+    // World & timing
+    this.scrollX = 0;
+    this.time = 0;
+    this.lastFrameTime = 0;
+    this.rafId = null;
+
+    // Cat entity
+    this.cat = {
+      x: 148,
+      y: 0,
+      w: 56,
+      h: 48,
+      vy: 0,
+      onGround: true,
+      jumpsUsed: 0,
+      coyoteTimer: 0,
+      jumpBufferTimer: 0,
+      invulnTimer: 0,
+      hurtAnimTimer: 0,
+      jumpHeld: false
+    };
+    this.cat.y = this.getGroundY() - this.cat.h;
+
+    // Dynamic entities
+    this.obstacles = [];
+    this.mice = [];
+    this.particles = [];
+    this.floatingTexts = [];
+
+    // Spawners
+    this.obstacleTimer = 1.25;
+    this.mouseTimer = 0.9;
+
+    // Visual effects
+    this.shakeTimer = 0;
+    this.shakeMagnitude = 0;
+    this.levelBannerTimer = 0;
+    this.levelBannerDuration = 1.8;
+    this.levelBannerTitle = '';
+    this.levelBannerSubtitle = '';
+
+    this.notifyHUD();
+  }
+
+  GameEngine.prototype.getSafeConfig = function (levelNumber) {
+    if (this.biomes && typeof this.biomes.getLevelConfig === 'function') {
+      return this.biomes.getLevelConfig(levelNumber);
+    }
+    return {
+      level: levelNumber,
+      name: 'Slunečná louka',
+      subtitle: 'Krásný den na skákání',
+      miceGoal: 5,
+      speed: 270,
+      spawnIntervalMin: 1.3,
+      spawnIntervalMax: 2.1,
+      mouseIntervalMin: 1.1,
+      mouseIntervalMax: 1.9,
+      groundObstacles: ['bush', 'box', 'fence'],
+      aerialObstacles: [],
+      aerialChance: 0,
+      doubleObstacleChance: 0,
+      goldenMouseChance: 0.12,
+      groundHeight: 76,
+      accentColor: '#ff9f43',
+      drawBackground: function (ctx, w, h) {
+        ctx.fillStyle = '#7ec8f2';
+        ctx.fillRect(0, 0, w, h);
+      },
+      drawGround: function (ctx, w, h) {
+        ctx.fillStyle = '#4e9a45';
+        ctx.fillRect(0, h - 76, w, 76);
+      }
+    };
+  };
+
+  GameEngine.prototype.getGroundY = function () {
+    var gh = (this.config && this.config.groundHeight) ? this.config.groundHeight : 76;
+    return this.height - gh;
+  };
+
+  GameEngine.prototype.startLoop = function () {
+    if (this.rafId !== null) return;
+    var self = this;
+    this.lastFrameTime = performance.now();
+
+    function frame(now) {
+      var dt = (now - self.lastFrameTime) / 1000;
+      self.lastFrameTime = now;
+      if (dt > 0.05) dt = 0.05;
+      if (dt < 0) dt = 0;
+
+      self.update(dt);
+      self.render();
+      self.rafId = window.requestAnimationFrame(frame);
+    }
+
+    this.rafId = window.requestAnimationFrame(frame);
+  };
+
+  GameEngine.prototype.resetGame = function () {
+    this.level = 1;
+    this.config = this.getSafeConfig(1);
+    this.score = 0;
+    this.isNewRecord = false;
+    this.lives = this.maxLives;
+    this.miceCollected = 0;
+    this.totalMiceCollected = 0;
+    this.scrollX = 0;
+
+    var groundY = this.getGroundY();
+    this.cat.y = groundY - this.cat.h;
+    this.cat.vy = 0;
+    this.cat.onGround = true;
+    this.cat.jumpsUsed = 0;
+    this.cat.coyoteTimer = 0;
+    this.cat.jumpBufferTimer = 0;
+    this.cat.invulnTimer = 0;
+    this.cat.hurtAnimTimer = 0;
+    this.cat.jumpHeld = false;
+
+    this.obstacles = [];
+    this.mice = [];
+    this.particles = [];
+    this.floatingTexts = [];
+
+    this.obstacleTimer = 1.2;
+    this.mouseTimer = 0.75;
+    this.shakeTimer = 0;
+    this.shakeMagnitude = 0;
+    this.levelBannerTimer = 0;
+  };
+
+  GameEngine.prototype.start = function () {
+    if (this.audio) {
+      this.audio.unlock();
+      this.audio.playClick();
+    }
+    this.resetGame();
+    this.state = 'playing';
+    this.showLevelBanner(this.config.level, this.config.name, this.config.subtitle, 1.4);
+    if (this.audio && typeof this.audio.startMusic === 'function') {
+      this.audio.startMusic(this.level);
+    }
+    this.notifyStateChange();
+    this.notifyHUD();
+  };
+
+  GameEngine.prototype.restart = function () {
+    this.start();
+  };
+
+  GameEngine.prototype.pause = function () {
+    if (this.state !== 'playing') return;
+    this.state = 'paused';
+    if (this.audio) {
+      this.audio.playClick();
+      if (typeof this.audio.stopMusic === 'function') {
+        this.audio.stopMusic();
+      }
+    }
+    this.notifyStateChange();
+  };
+
+  GameEngine.prototype.resume = function () {
+    if (this.state !== 'paused') return;
+    this.state = 'playing';
+    this.lastFrameTime = performance.now();
+    if (this.audio) {
+      this.audio.unlock();
+      this.audio.playClick();
+      if (typeof this.audio.startMusic === 'function') {
+        this.audio.startMusic(this.level);
+      }
+    }
+    this.notifyStateChange();
+  };
+
+  GameEngine.prototype.togglePause = function () {
+    if (this.state === 'playing') {
+      this.pause();
+    } else if (this.state === 'paused') {
+      this.resume();
+    }
+  };
+
+  GameEngine.prototype.jump = function () {
+    if (this.audio) this.audio.unlock();
+    if (this.state !== 'playing') return;
+
+    this.cat.jumpHeld = true;
+    this.cat.jumpBufferTimer = this.JUMP_BUFFER_TIME;
+    this.tryExecuteJump();
+  };
+
+  GameEngine.prototype.releaseJump = function () {
+    this.cat.jumpHeld = false;
+    if (this.state === 'playing' && this.cat.vy < -280) {
+      this.cat.vy *= this.SHORT_HOP_CUT;
+    }
+  };
+
+  GameEngine.prototype.tryExecuteJump = function () {
+    var cat = this.cat;
+    var canGroundJump = cat.onGround || cat.coyoteTimer > 0;
+
+    if (canGroundJump && cat.jumpsUsed === 0) {
+      cat.vy = this.JUMP_VEL;
+      cat.onGround = false;
+      cat.coyoteTimer = 0;
+      cat.jumpBufferTimer = 0;
+      cat.jumpsUsed = 1;
+      this.spawnDust(cat.x + cat.w * 0.45, this.getGroundY(), 7, '#f5e9d3');
+      if (this.audio) this.audio.playJump();
+      return true;
+    }
+
+    if (!cat.onGround && cat.jumpsUsed < this.MAX_JUMPS) {
+      // If cat walked off edge without jumping, count first mid-air jump properly
+      cat.vy = this.DOUBLE_JUMP_VEL;
+      cat.coyoteTimer = 0;
+      cat.jumpBufferTimer = 0;
+      cat.jumpsUsed = this.MAX_JUMPS;
+      this.spawnDoubleJumpBurst(cat.x + cat.w * 0.5, cat.y + cat.h * 0.85);
+      if (this.audio) this.audio.playDoubleJump();
+      return true;
+    }
+
+    return false;
+  };
+
+  GameEngine.prototype.triggerNextLevel = function () {
+    if (this.state !== 'playing') return;
+    this.advanceLevel();
+  };
+
+  GameEngine.prototype.advanceLevel = function () {
+    this.level += 1;
+    this.miceCollected = 0;
+    this.config = this.getSafeConfig(this.level);
+
+    // Bonus score for completing level
+    this.score += 100;
+    this.checkBestScore();
+
+    // Clear hazards and grant brief invulnerability for smooth transition
+    this.obstacles = [];
+    this.cat.invulnTimer = Math.max(this.cat.invulnTimer, 1.8);
+
+    // Snap cat safely if groundHeight changed
+    var groundY = this.getGroundY();
+    if (this.cat.y + this.cat.h > groundY) {
+      this.cat.y = groundY - this.cat.h;
+      this.cat.vy = 0;
+      this.cat.onGround = true;
+      this.cat.jumpsUsed = 0;
+    }
+
+    this.obstacleTimer = 1.65;
+    this.mouseTimer = 1.1;
+
+    this.showLevelBanner(this.config.level, this.config.name, this.config.subtitle, 1.8);
+    this.spawnConfetti(48);
+    this.addFloatingText(this.cat.x + 20, this.cat.y - 16, 'LEVEL UP! +100', '#ffd95a', 1.35);
+
+    if (this.audio) {
+      this.audio.playLevelUp();
+      if (typeof this.audio.setMusicLevel === 'function') {
+        this.audio.setMusicLevel(this.level);
+      }
+    }
+
+    this.notifyHUD();
+  };
+
+  GameEngine.prototype.showLevelBanner = function (levelNum, name, subtitle, duration) {
+    this.levelBannerTitle = 'LEVEL ' + levelNum + ' • ' + (name || '');
+    this.levelBannerSubtitle = subtitle || '';
+    this.levelBannerDuration = duration || 1.8;
+    this.levelBannerTimer = this.levelBannerDuration;
+  };
+
+  GameEngine.prototype.checkBestScore = function () {
+    var current = Math.floor(this.score);
+    if (current > this.bestScore) {
+      this.bestScore = current;
+      this.isNewRecord = true;
+      saveBestScore(this.bestScore);
+    }
+  };
+
+  GameEngine.prototype.update = function (dt) {
+    this.time += dt;
+
+    if (this.state === 'start') {
+      // Gentle living background on start screen
+      this.scrollX += 48 * dt;
+      this.cat.y = this.getGroundY() - this.cat.h;
+      return;
+    }
+
+    if (this.state !== 'playing') {
+      // Still animate particles gently on gameover
+      if (this.state === 'gameover') {
+        this.updateParticles(dt);
+        this.updateFloatingTexts(dt);
+        if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+      }
+      return;
+    }
+
+    var speed = this.config.speed || 270;
+    var groundY = this.getGroundY();
+
+    // Scroll & distance score
+    this.scrollX += speed * dt;
+    this.score += (speed * dt) / 36;
+    this.checkBestScore();
+
+    // Timers
+    if (this.cat.invulnTimer > 0) {
+      this.cat.invulnTimer = Math.max(0, this.cat.invulnTimer - dt);
+    }
+    if (this.cat.hurtAnimTimer > 0) {
+      this.cat.hurtAnimTimer = Math.max(0, this.cat.hurtAnimTimer - dt);
+    }
+    if (this.shakeTimer > 0) {
+      this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+    }
+    if (this.levelBannerTimer > 0) {
+      this.levelBannerTimer = Math.max(0, this.levelBannerTimer - dt);
+    }
+
+    // Cat physics
+    var wasOnGround = this.cat.onGround;
+    if (this.cat.onGround) {
+      this.cat.coyoteTimer = this.COYOTE_TIME;
+    } else if (this.cat.coyoteTimer > 0) {
+      this.cat.coyoteTimer = Math.max(0, this.cat.coyoteTimer - dt);
+    }
+
+    if (this.cat.jumpBufferTimer > 0) {
+      this.cat.jumpBufferTimer = Math.max(0, this.cat.jumpBufferTimer - dt);
+    }
+
+    var grav = this.cat.vy > 0 ? this.GRAVITY * this.FALL_GRAVITY_MULT : this.GRAVITY;
+    this.cat.vy += grav * dt;
+    this.cat.y += this.cat.vy * dt;
+
+    if (this.cat.y + this.cat.h >= groundY) {
+      this.cat.y = groundY - this.cat.h;
+      this.cat.vy = 0;
+      if (!wasOnGround) {
+        this.spawnDust(this.cat.x + this.cat.w * 0.5, groundY, 5, '#e8dcc5');
+      }
+      this.cat.onGround = true;
+      this.cat.jumpsUsed = 0;
+      this.cat.coyoteTimer = this.COYOTE_TIME;
+
+      // Consume buffered jump immediately on landing
+      if (this.cat.jumpBufferTimer > 0) {
+        this.tryExecuteJump();
+      }
+    } else {
+      this.cat.onGround = false;
+    }
+
+    // Prevent flying above canvas top
+    if (this.cat.y < 14) {
+      this.cat.y = 14;
+      if (this.cat.vy < 0) this.cat.vy = 0;
+    }
+
+    // Spawn obstacles
+    this.obstacleTimer -= dt;
+    if (this.obstacleTimer <= 0) {
+      this.spawnObstacle();
+    }
+
+    // Spawn mini mice
+    this.mouseTimer -= dt;
+    if (this.mouseTimer <= 0) {
+      this.spawnMouseGroup();
+    }
+
+    // Update obstacles & check collisions
+    this.updateObstacles(dt, speed);
+
+    // Update mini mice & check pickups
+    this.updateMice(dt, speed);
+
+    // Update particles & floating texts
+    this.updateParticles(dt);
+    this.updateFloatingTexts(dt);
+
+    // Notify HUD (score ticks smoothly)
+    this.notifyHUD();
+  };
+
+  GameEngine.prototype.spawnObstacle = function () {
+    var cfg = this.config;
+    var speed = cfg.speed || 270;
+    var groundY = this.getGroundY();
+
+    // Ensure fair horizontal spacing from the rightmost obstacle
+    var minGapPx = Math.max(270, speed * 0.74);
+    var rightmostX = -9999;
+    for (var i = 0; i < this.obstacles.length; i++) {
+      var o = this.obstacles[i];
+      if (o.x + o.w > rightmostX) rightmostX = o.x + o.w;
+    }
+    var spawnX = Math.max(this.width + 32, rightmostX + minGapPx);
+
+    var useAerial = (
+      cfg.aerialObstacles &&
+      cfg.aerialObstacles.length > 0 &&
+      Math.random() < (cfg.aerialChance || 0)
+    );
+
+    if (useAerial) {
+      var aType = pickRandom(cfg.aerialObstacles);
+      var aDims = OBSTACLE_DIMS[aType] || { w: 48, h: 34, aerial: true };
+      // Two fair aerial altitudes: low-jumpable or runnable-underneath
+      var highFlight = Math.random() < 0.55;
+      var baseY = highFlight
+        ? groundY - aDims.h - randRange(74, 108)
+        : groundY - aDims.h - randRange(34, 52);
+
+      this.obstacles.push({
+        type: aType,
+        x: spawnX,
+        y: baseY,
+        baseY: baseY,
+        w: aDims.w,
+        h: aDims.h,
+        aerial: true,
+        speedMult: 1.08,
+        bobPhase: Math.random() * Math.PI * 2,
+        bobAmp: 7
+      });
+
+      // Optionally place a mouse underneath a high-flying aerial obstacle
+      if (highFlight && Math.random() < 0.45) {
+        this.spawnSingleMouse(spawnX + aDims.w * 0.25, groundY - 26);
+      }
+    } else {
+      var gType = pickRandom(cfg.groundObstacles) || 'box';
+      var gDims = OBSTACLE_DIMS[gType] || { w: 46, h: 46, aerial: false };
+      var firstObs = {
+        type: gType,
+        x: spawnX,
+        y: groundY - gDims.h,
+        w: gDims.w,
+        h: gDims.h,
+        aerial: false,
+        speedMult: 1
+      };
+      this.obstacles.push(firstObs);
+
+      var totalWidth = gDims.w;
+
+      // Double obstacle cluster (kept narrow enough for a clean single/double jump)
+      if (Math.random() < (cfg.doubleObstacleChance || 0)) {
+        var gType2 = pickRandom(cfg.groundObstacles) || gType;
+        var gDims2 = OBSTACLE_DIMS[gType2] || { w: 44, h: 44, aerial: false };
+        var gapBetween = randRange(4, 10);
+        this.obstacles.push({
+          type: gType2,
+          x: spawnX + gDims.w + gapBetween,
+          y: groundY - gDims2.h,
+          w: gDims2.w,
+          h: gDims2.h,
+          aerial: false,
+          speedMult: 1
+        });
+        totalWidth += gapBetween + gDims2.w;
+      }
+
+      // Cute arc of 2-3 mice over a ground obstacle!
+      if (Math.random() < 0.34) {
+        var centerX = spawnX + totalWidth * 0.5;
+        var peakY = groundY - Math.max(gDims.h + 62, 112);
+        this.spawnSingleMouse(centerX - 42, peakY + 22);
+        this.spawnSingleMouse(centerX - 14, peakY);
+        if (Math.random() < 0.6) {
+          this.spawnSingleMouse(centerX + 16, peakY + 22);
+        }
+      }
+    }
+
+    var minI = cfg.spawnIntervalMin || 1.25;
+    var maxI = cfg.spawnIntervalMax || 2.1;
+    this.obstacleTimer = randRange(minI, maxI);
+  };
+
+  GameEngine.prototype.spawnSingleMouse = function (x, y, forceGolden) {
+    var goldenChance = (this.config && this.config.goldenMouseChance) || 0.12;
+    var isGolden = forceGolden === true ? true : (Math.random() < goldenChance);
+    this.mice.push({
+      x: x,
+      y: y,
+      baseY: y,
+      w: 34,
+      h: 24,
+      isGolden: isGolden,
+      phase: Math.random() * Math.PI * 2,
+      collected: false
+    });
+  };
+
+  GameEngine.prototype.spawnMouseGroup = function () {
+    var cfg = this.config;
+    var groundY = this.getGroundY();
+    var spawnX = this.width + 40;
+
+    // Avoid spawning right inside an obstacle
+    for (var i = 0; i < this.obstacles.length; i++) {
+      var o = this.obstacles[i];
+      if (Math.abs((o.x + o.w * 0.5) - spawnX) < 70) {
+        spawnX += 85;
+      }
+    }
+
+    // Choose height tier: ground, low jump arc, or high double-jump arc
+    var roll = Math.random();
+    if (roll < 0.38) {
+      // Ground mouse (or pair)
+      this.spawnSingleMouse(spawnX, groundY - 26);
+      if (Math.random() < 0.3) {
+        this.spawnSingleMouse(spawnX + 46, groundY - 26);
+      }
+    } else if (roll < 0.76) {
+      // Low jump arc (2 or 3 mice)
+      var midY = groundY - randRange(88, 112);
+      this.spawnSingleMouse(spawnX, midY + 18);
+      this.spawnSingleMouse(spawnX + 42, midY);
+      if (Math.random() < 0.55) {
+        this.spawnSingleMouse(spawnX + 84, midY + 18);
+      }
+    } else {
+      // High double-jump arc (higher chance of golden mouse!)
+      var highY = groundY - randRange(158, 184);
+      var golden = Math.random() < ((cfg.goldenMouseChance || 0.12) * 1.8);
+      this.spawnSingleMouse(spawnX, highY, golden);
+      if (Math.random() < 0.45) {
+        this.spawnSingleMouse(spawnX + 44, highY + 12);
+      }
+    }
+
+    var minI = cfg.mouseIntervalMin || 1.15;
+    var maxI = cfg.mouseIntervalMax || 1.95;
+    this.mouseTimer = randRange(minI, maxI);
+  };
+
+  GameEngine.prototype.getCatHitbox = function () {
+    var c = this.cat;
+    var ix = c.w * this.HITBOX_INSET;
+    var iy = c.h * this.HITBOX_INSET;
+    return {
+      x: c.x + ix,
+      y: c.y + iy,
+      w: c.w - ix * 2,
+      h: c.h - iy * 2
+    };
+  };
+
+  GameEngine.prototype.rectsOverlap = function (a, b) {
+    return (
+      a.x < b.x + b.w &&
+      a.x + a.w > b.x &&
+      a.y < b.y + b.h &&
+      a.y + a.h > b.y
+    );
+  };
+
+  GameEngine.prototype.updateObstacles = function (dt, speed) {
+    var catBox = this.getCatHitbox();
+
+    for (var i = this.obstacles.length - 1; i >= 0; i--) {
+      var o = this.obstacles[i];
+      o.x -= speed * (o.speedMult || 1) * dt;
+      if (o.aerial) {
+        o.y = o.baseY + Math.sin(this.time * 4.5 + o.bobPhase) * o.bobAmp;
+      }
+
+      if (o.x + o.w < -80) {
+        this.obstacles.splice(i, 1);
+        continue;
+      }
+
+      if (this.cat.invulnTimer <= 0) {
+        var ox = o.w * this.HITBOX_INSET;
+        var oy = o.h * this.HITBOX_INSET;
+        var obsBox = {
+          x: o.x + ox,
+          y: o.y + oy,
+          w: o.w - ox * 2,
+          h: o.h - oy * 2
+        };
+
+        if (this.rectsOverlap(catBox, obsBox)) {
+          this.handlePlayerHit();
+          if (this.state === 'gameover') return;
+        }
+      }
+    }
+  };
+
+  GameEngine.prototype.handlePlayerHit = function () {
+    this.lives = Math.max(0, this.lives - 1);
+    this.shakeTimer = 0.28;
+    this.shakeMagnitude = 8;
+    this.spawnHitParticles(this.cat.x + this.cat.w * 0.5, this.cat.y + this.cat.h * 0.5);
+
+    if (this.lives <= 0) {
+      this.state = 'gameover';
+      this.checkBestScore();
+      if (this.audio) {
+        if (typeof this.audio.stopMusic === 'function') {
+          this.audio.stopMusic();
+        }
+        this.audio.playGameOver();
+      }
+      this.notifyHUD();
+      this.notifyStateChange();
+      return;
+    }
+
+    this.cat.invulnTimer = 1.4;
+    this.cat.hurtAnimTimer = 0.35;
+    if (this.cat.onGround) {
+      this.cat.vy = -270;
+      this.cat.onGround = false;
+    }
+    this.addFloatingText(this.cat.x + 12, this.cat.y - 10, '-1 ♥', '#ff6b7a', 0.9);
+    if (this.audio) this.audio.playHit();
+    this.notifyHUD();
+  };
+
+  GameEngine.prototype.updateMice = function (dt, speed) {
+    // Generous pickup hitbox for mini mice
+    var catPickupBox = {
+      x: this.cat.x + 4,
+      y: this.cat.y + 4,
+      w: this.cat.w - 8,
+      h: this.cat.h - 6
+    };
+
+    for (var i = this.mice.length - 1; i >= 0; i--) {
+      var m = this.mice[i];
+      m.x -= speed * dt;
+      // Gentle bobbing for airborne mice
+      var groundY = this.getGroundY();
+      if (m.baseY < groundY - 36) {
+        m.y = m.baseY + Math.sin(this.time * 5 + m.phase) * 4;
+      }
+
+      if (m.x + m.w < -60) {
+        this.mice.splice(i, 1);
+        continue;
+      }
+
+      var mBox = { x: m.x - 4, y: m.y - 4, w: m.w + 8, h: m.h + 8 };
+      if (this.rectsOverlap(catPickupBox, mBox)) {
+        this.collectMouse(m);
+        this.mice.splice(i, 1);
+      }
+    }
+  };
+
+  GameEngine.prototype.collectMouse = function (mouse) {
+    var points = mouse.isGolden ? 50 : 10;
+    var miceValue = mouse.isGolden ? 2 : 1;
+
+    this.score += points;
+    this.miceCollected += miceValue;
+    this.totalMiceCollected += miceValue;
+    this.checkBestScore();
+
+    if (mouse.isGolden) {
+      this.spawnSparkles(mouse.x + mouse.w * 0.5, mouse.y + mouse.h * 0.5, 16, '#ffd95a');
+      this.addFloatingText(mouse.x, mouse.y - 8, '+50 ★', '#ffd95a', 1.1);
+      if (this.audio) this.audio.playGoldenMouse();
+    } else {
+      this.spawnSparkles(mouse.x + mouse.w * 0.5, mouse.y + mouse.h * 0.5, 9, '#ffffff');
+      this.addFloatingText(mouse.x, mouse.y - 6, '+10', '#ffffff', 0.85);
+      if (this.audio) this.audio.playMouse();
+    }
+
+    var goal = (this.config && this.config.miceGoal) ? this.config.miceGoal : 5;
+    if (this.miceCollected >= goal) {
+      this.advanceLevel();
+    } else {
+      this.notifyHUD();
+    }
+  };
+
+  // --- Particles & Floating Text ---
+
+  GameEngine.prototype.spawnDust = function (x, y, count, color) {
+    for (var i = 0; i < count; i++) {
+      this.particles.push({
+        x: x + randRange(-12, 12),
+        y: y - randRange(2, 6),
+        vx: randRange(-75, -15),
+        vy: randRange(-65, -15),
+        size: Math.floor(randRange(4, 7)),
+        color: color || '#eee2c8',
+        life: randRange(0.24, 0.42),
+        maxLife: 0.42,
+        gravity: 220
+      });
+    }
+  };
+
+  GameEngine.prototype.spawnDoubleJumpBurst = function (x, y) {
+    for (var i = 0; i < 12; i++) {
+      var angle = (Math.PI * 2 * i) / 12;
+      var spd = randRange(55, 115);
+      this.particles.push({
+        x: x,
+        y: y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd * 0.65,
+        size: Math.floor(randRange(4, 7)),
+        color: i % 2 === 0 ? '#ffd95a' : '#ffffff',
+        life: randRange(0.26, 0.44),
+        maxLife: 0.44,
+        gravity: 120
+      });
+    }
+  };
+
+  GameEngine.prototype.spawnSparkles = function (x, y, count, color) {
+    for (var i = 0; i < count; i++) {
+      var angle = randRange(0, Math.PI * 2);
+      var spd = randRange(45, 150);
+      this.particles.push({
+        x: x,
+        y: y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd - 40,
+        size: Math.floor(randRange(4, 7)),
+        color: i % 3 === 0 ? '#ffbe76' : color,
+        life: randRange(0.32, 0.58),
+        maxLife: 0.58,
+        gravity: 260
+      });
+    }
+  };
+
+  GameEngine.prototype.spawnHitParticles = function (x, y) {
+    for (var i = 0; i < 16; i++) {
+      var angle = randRange(0, Math.PI * 2);
+      var spd = randRange(70, 210);
+      this.particles.push({
+        x: x,
+        y: y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd - 50,
+        size: Math.floor(randRange(4, 8)),
+        color: i % 2 === 0 ? '#ff6b7a' : '#ffd95a',
+        life: randRange(0.3, 0.55),
+        maxLife: 0.55,
+        gravity: 420
+      });
+    }
+  };
+
+  GameEngine.prototype.spawnConfetti = function (count) {
+    for (var i = 0; i < count; i++) {
+      this.particles.push({
+        x: randRange(40, this.width - 40),
+        y: randRange(-40, 120),
+        vx: randRange(-95, 95),
+        vy: randRange(40, 170),
+        size: Math.floor(randRange(5, 9)),
+        color: pickRandom(CONFETTI_COLORS),
+        life: randRange(1.1, 1.85),
+        maxLife: 1.85,
+        gravity: 140
+      });
+    }
+  };
+
+  GameEngine.prototype.addFloatingText = function (x, y, text, color, duration) {
+    this.floatingTexts.push({
+      x: x,
+      y: y,
+      text: text,
+      color: color || '#ffffff',
+      life: duration || 0.9,
+      maxLife: duration || 0.9
+    });
+  };
+
+  GameEngine.prototype.updateParticles = function (dt) {
+    for (var i = this.particles.length - 1; i >= 0; i--) {
+      var p = this.particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        this.particles.splice(i, 1);
+        continue;
+      }
+      p.vy += (p.gravity || 0) * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+  };
+
+  GameEngine.prototype.updateFloatingTexts = function (dt) {
+    for (var i = this.floatingTexts.length - 1; i >= 0; i--) {
+      var ft = this.floatingTexts[i];
+      ft.life -= dt;
+      if (ft.life <= 0) {
+        this.floatingTexts.splice(i, 1);
+        continue;
+      }
+      ft.y -= 42 * dt;
+    }
+  };
+
+  // --- Rendering ---
+
+  GameEngine.prototype.render = function () {
+    var ctx = this.ctx;
+    var w = this.width;
+    var h = this.height;
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+
+    // Screen shake offset on hit
+    if (this.shakeTimer > 0) {
+      var ratio = this.shakeTimer / 0.28;
+      var mag = this.shakeMagnitude * ratio;
+      ctx.translate(
+        Math.round((Math.random() * 2 - 1) * mag),
+        Math.round((Math.random() * 2 - 1) * mag)
+      );
+    }
+
+    // 1. Biome background
+    if (this.config && typeof this.config.drawBackground === 'function') {
+      this.config.drawBackground(ctx, w, h, this.scrollX, this.time);
+    } else {
+      ctx.fillStyle = '#1d2654';
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    // 2. Biome ground
+    if (this.config && typeof this.config.drawGround === 'function') {
+      this.config.drawGround(ctx, w, h, this.scrollX, this.time);
+    }
+
+    // 3. Mini mice
+    for (var i = 0; i < this.mice.length; i++) {
+      var m = this.mice[i];
+      if (this.sprites && typeof this.sprites.drawMouse === 'function') {
+        this.sprites.drawMouse(ctx, Math.round(m.x), Math.round(m.y), m.w, m.h, m.isGolden, this.time);
+      } else {
+        ctx.fillStyle = m.isGolden ? '#ffd95a' : '#cccccc';
+        ctx.fillRect(Math.round(m.x), Math.round(m.y), m.w, m.h);
+      }
+    }
+
+    // 4. Obstacles
+    for (var j = 0; j < this.obstacles.length; j++) {
+      var o = this.obstacles[j];
+      if (this.sprites && typeof this.sprites.drawObstacle === 'function') {
+        this.sprites.drawObstacle(ctx, Math.round(o.x), Math.round(o.y), o.w, o.h, o.type, this.time);
+      } else {
+        ctx.fillStyle = '#d94c4c';
+        ctx.fillRect(Math.round(o.x), Math.round(o.y), o.w, o.h);
+      }
+    }
+
+    // 5. Cat (with invulnerability blink)
+    var showCat = true;
+    if (this.cat.invulnTimer > 0 && this.state === 'playing') {
+      showCat = Math.floor(this.cat.invulnTimer * 14) % 2 === 0;
+    }
+
+    if (showCat) {
+      var catState = 'run';
+      if (this.state === 'start') {
+        catState = 'idle';
+      } else if (this.cat.hurtAnimTimer > 0 || this.state === 'gameover') {
+        catState = 'hurt';
+      } else if (!this.cat.onGround) {
+        catState = this.cat.vy < 0 ? 'jump' : 'fall';
+      }
+
+      // Ground shadow under cat
+      var groundY = this.getGroundY();
+      var heightAboveGround = Math.max(0, groundY - (this.cat.y + this.cat.h));
+      var shadowScale = Math.max(0.35, 1 - heightAboveGround / 260);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+      ctx.fillRect(
+        Math.round(this.cat.x + this.cat.w * (1 - shadowScale) * 0.5 + 6),
+        Math.round(groundY - 3),
+        Math.round((this.cat.w - 12) * shadowScale),
+        5
+      );
+
+      if (this.sprites && typeof this.sprites.drawCat === 'function') {
+        this.sprites.drawCat(
+          ctx,
+          Math.round(this.cat.x),
+          Math.round(this.cat.y),
+          this.cat.w,
+          this.cat.h,
+          catState,
+          this.time
+        );
+      } else {
+        ctx.fillStyle = '#ff9f43';
+        ctx.fillRect(Math.round(this.cat.x), Math.round(this.cat.y), this.cat.w, this.cat.h);
+      }
+    }
+
+    // 6. Particles
+    for (var pIdx = 0; pIdx < this.particles.length; pIdx++) {
+      var p = this.particles[pIdx];
+      var alpha = Math.max(0, Math.min(1, p.life / p.maxLife));
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+    }
+    ctx.globalAlpha = 1;
+
+    // 7. Floating score texts
+    ctx.font = 'bold 18px Consolas, "Courier New", monospace';
+    ctx.textAlign = 'center';
+    for (var fIdx = 0; fIdx < this.floatingTexts.length; fIdx++) {
+      var ft = this.floatingTexts[fIdx];
+      var ftAlpha = Math.max(0, Math.min(1, ft.life / ft.maxLife));
+      ctx.globalAlpha = ftAlpha;
+      ctx.fillStyle = '#090b1a';
+      ctx.fillText(ft.text, Math.round(ft.x) + 2, Math.round(ft.y) + 2);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, Math.round(ft.x), Math.round(ft.y));
+    }
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'left';
+
+    // 8. Non-blocking Level Up banner
+    if (this.levelBannerTimer > 0 && this.state === 'playing') {
+      this.renderLevelBanner(ctx);
+    }
+
+    ctx.restore();
+  };
+
+  GameEngine.prototype.renderLevelBanner = function (ctx) {
+    var t = this.levelBannerTimer;
+    var dur = this.levelBannerDuration;
+    var fadeIn = Math.min(1, (dur - t) / 0.2);
+    var fadeOut = Math.min(1, t / 0.35);
+    var alpha = Math.max(0, Math.min(1, Math.min(fadeIn, fadeOut)));
+
+    var bannerW = 460;
+    var bannerH = 74;
+    var bx = Math.round((this.width - bannerW) * 0.5);
+    var by = 52;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    // Retro banner box
+    ctx.fillStyle = 'rgba(15, 19, 46, 0.88)';
+    ctx.fillRect(bx, by, bannerW, bannerH);
+
+    ctx.strokeStyle = (this.config && this.config.accentColor) ? this.config.accentColor : '#ffd95a';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(bx + 1.5, by + 1.5, bannerW - 3, bannerH - 3);
+
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 22px Consolas, "Courier New", monospace';
+    ctx.fillStyle = '#ffd95a';
+    ctx.fillText(this.levelBannerTitle, this.width * 0.5, by + 32);
+
+    if (this.levelBannerSubtitle) {
+      ctx.font = '14px Consolas, "Courier New", monospace';
+      ctx.fillStyle = '#e5ebff';
+      ctx.fillText(this.levelBannerSubtitle, this.width * 0.5, by + 55);
+    }
+
+    ctx.restore();
+  };
+
+  // --- Notifications & State Inspection ---
+
+  GameEngine.prototype.getState = function () {
+    return {
+      state: this.state,
+      level: this.level,
+      biomeName: this.config ? this.config.name : '',
+      biomeSubtitle: this.config ? this.config.subtitle : '',
+      score: Math.floor(this.score),
+      bestScore: this.bestScore,
+      isNewRecord: this.isNewRecord,
+      lives: this.lives,
+      maxLives: this.maxLives,
+      miceCollected: this.miceCollected,
+      miceGoal: this.config ? this.config.miceGoal : 5,
+      totalMiceCollected: this.totalMiceCollected,
+      cat: {
+        x: Math.round(this.cat.x),
+        y: Math.round(this.cat.y),
+        vy: Math.round(this.cat.vy),
+        onGround: this.cat.onGround,
+        jumpsUsed: this.cat.jumpsUsed
+      },
+      obstaclesCount: this.obstacles.length,
+      miceCount: this.mice.length,
+      muted: this.audio && typeof this.audio.isMuted === 'function' ? this.audio.isMuted() : false
+    };
+  };
+
+  GameEngine.prototype.notifyHUD = function () {
+    if (this.callbacks && typeof this.callbacks.onHUDUpdate === 'function') {
+      this.callbacks.onHUDUpdate(this.getState());
+    }
+  };
+
+  GameEngine.prototype.notifyStateChange = function () {
+    if (this.callbacks && typeof this.callbacks.onStateChange === 'function') {
+      this.callbacks.onStateChange(this.getState());
+    }
+  };
+
+  window.Catto.GameEngine = GameEngine;
+})();

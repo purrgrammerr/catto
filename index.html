@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Catto — Pixelová kočička</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23181d42'/%3E%3Crect x='3' y='2' width='2' height='3' fill='%23ff9f43'/%3E%3Crect x='11' y='2' width='2' height='3' fill='%23ff9f43'/%3E%3Crect x='3' y='5' width='10' height='8' fill='%23ff9f43'/%3E%3Crect x='5' y='7' width='2' height='2' fill='%23121635'/%3E%3Crect x='9' y='7' width='2' height='2' fill='%23121635'/%3E%3Crect x='7' y='9' width='2' height='1' fill='%23ff6b7a'/%3E%3Crect x='6' y='11' width='4' height='1' fill='%23ffe0b2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="arcade-shell">
+    <header class="hud-bar" aria-label="Herní panel">
+      <div class="hud-group hud-left">
+        <div class="hud-pill hud-biome" id="hudLevel" title="Aktuální level a krajina">
+          Level 1 • Slunečná louka
+        </div>
+        <div class="hud-pill hud-mice" title="Nasbírané myšky v tomto levelu">
+          <span class="mice-label" id="hudMice">Myšky: 0 / 5</span>
+          <span class="mice-track" aria-hidden="true">
+            <span class="mice-fill" id="hudMiceBar"></span>
+          </span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-center">
+        <div class="hud-lives" id="hudLives" aria-label="Životy"></div>
+      </div>
+
+      <div class="hud-group hud-right">
+        <div class="hud-pill hud-score">
+          <span class="hud-label">Skóre</span>
+          <strong id="hudScore">0</strong>
+        </div>
+        <div class="hud-pill hud-best">
+          <span class="hud-label">Rekord</span>
+          <strong id="hudBest">0</strong>
+        </div>
+        <button type="button" class="hud-btn" id="btnPause" aria-label="Pauza" title="Pauza (P / Esc)">
+          <span class="btn-icon" id="pauseIcon">❚❚</span>
+        </button>
+        <button type="button" class="hud-btn" id="btnMute" aria-label="Zvuk" title="Zapnout / vypnout zvuk (M)">
+          <span class="btn-icon" id="muteIcon">♪</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <canvas id="gameCanvas" width="960" height="540" aria-label="Catto — Pixelová kočička"></canvas>
+
+      <!-- Start Screen Overlay -->
+      <section class="overlay" id="overlayStart" aria-label="Úvodní obrazovka">
+        <div class="overlay-card start-card">
+          <div class="pixel-badge">★ RETRO ARCADE ★</div>
+          <h1 class="game-title">CATTO</h1>
+          <p class="game-subtitle">Pixelová kočička</p>
+
+          <ul class="instructions">
+            <li><kbd>Mezerník</kbd> / <kbd>↑</kbd> / <kbd>Klik</kbd> — <strong>Skok</strong></li>
+            <li><strong>2× stisknutí</strong> — <strong>Dvojitý skok</strong></li>
+            <li>Sbírej <strong>mini myšky</strong> pro postup do další krajiny!</li>
+          </ul>
+
+          <p class="start-best hidden" id="startBestWrap">
+            Tvůj rekord: <strong id="startBest">0</strong>
+          </p>
+
+          <button type="button" class="pixel-btn pixel-btn-primary" id="btnStart">
+            ▶ Hrát
+          </button>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section class="overlay hidden" id="overlayPause" aria-label="Pauza">
+        <div class="overlay-card">
+          <h2 class="overlay-title">Pauza</h2>
+          <p class="overlay-desc">Kočička si dává krátkou pauzu.</p>
+          <div class="overlay-actions">
+            <button type="button" class="pixel-btn pixel-btn-primary" id="btnResume">
+              ▶ Pokračovat
+            </button>
+            <button type="button" class="pixel-btn pixel-btn-secondary" id="btnPauseRestart">
+              ↺ Restart
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section class="overlay hidden" id="overlayGameOver" aria-label="Konec hry">
+        <div class="overlay-card gameover-card">
+          <h2 class="overlay-title danger">Konec hry</h2>
+          <p class="new-record hidden" id="goNewRecord">★ NOVÝ REKORD! ★</p>
+
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="stat-label">Dosažený level</span>
+              <strong class="stat-value" id="goLevel">1 • Slunečná louka</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Nasbírané myšky</span>
+              <strong class="stat-value" id="goMice">0</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Skóre</span>
+              <strong class="stat-value accent" id="goScore">0</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Rekord</span>
+              <strong class="stat-value gold" id="goBest">0</strong>
+            </div>
+          </div>
+
+          <button type="button" class="pixel-btn pixel-btn-primary" id="btnRestart">
+            ↺ Hrát znovu
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer-hints">
+      <span><kbd>Mezerník</kbd> / <kbd>↑</kbd> / <kbd>W</kbd> / Klik: Skok (2× Dvojitý skok)</span>
+      <span class="sep">•</span>
+      <span><kbd>P</kbd> / <kbd>Esc</kbd>: Pauza</span>
+      <span class="sep">•</span>
+      <span><kbd>M</kbd>: Zvuk</span>
+    </footer>
+  </div>
+
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/sprites.js"></script>
+  <script defer src="js/biomes.js"></script>
+  <script defer src="js/engine.js"></script>
+  <script defer src="js/main.js"></script>
+</body>
+</html>
