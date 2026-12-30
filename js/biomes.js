@@ -288,10 +288,10 @@
       pxRect(ctx, bx, groundY - bh, farW - 4, 4, '#212d5e');
     }
 
-    // Mid-ground detailed skyscrapers with lit windows & blinking beacons
+    // Mid-ground detailed skyscrapers with steady lit windows & gentle beacons
     var midW = 76;
     var mStart = Math.floor((scrollX * 0.28) / midW) - 1;
-    var blinkOn = Math.floor(time * 2.2) % 2 === 0;
+    var blinkOn = Math.floor(time * 0.9) % 2 === 0;
     for (var mb = mStart; mb < mStart + Math.ceil(w / midW) + 3; mb++) {
       var mx = Math.floor(mb * midW - scrollX * 0.28);
       var mh = 72 + Math.floor(hash(mb * 19 + 3) * 110);
@@ -301,32 +301,36 @@
       pxRect(ctx, mx, topY, bw, mh, '#1a2347');
       pxRect(ctx, mx, topY, bw, 4, '#364882');
 
-      // Rooftop antenna
+      // Rooftop antenna (gentle slow beacon)
       if (Math.abs(mb) % 3 === 0) {
         pxRect(ctx, mx + Math.floor(bw / 2) - 2, topY - 22, 4, 22, '#4a5a8f');
-        pxRect(ctx, mx + Math.floor(bw / 2) - 2, topY - 24, 4, 4, blinkOn ? '#ff3b5c' : '#6e192a');
+        pxRect(ctx, mx + Math.floor(bw / 2) - 2, topY - 24, 4, 4, blinkOn ? '#e85d75' : '#4f1b2b');
       }
 
-      // Lit pixel windows
+      // Steady lit pixel windows (seeded by building-local col/row, NOT screen x!)
+      var rowIdx = 0;
       for (var wy = topY + 12; wy < groundY - 14; wy += 16) {
+        var colIdx = 0;
         for (var wx = mx + 8; wx < mx + bw - 10; wx += 14) {
-          var seed = mb * 97 + wy * 7 + wx;
-          var lit = hash(seed) > 0.42;
+          var seed = mb * 97 + rowIdx * 17 + colIdx * 31;
+          var lit = hash(seed) > 0.48;
           if (lit) {
-            var winCol = (hash(seed + 5) > 0.72) ? '#6be8ff' : '#ffe066';
+            var winCol = (hash(seed + 5) > 0.72) ? '#5bb8d9' : '#d9c26b';
             pxRect(ctx, wx, wy, 8, 8, winCol);
           } else {
             pxRect(ctx, wx, wy, 8, 8, '#121833');
           }
+          colIdx++;
         }
+        rowIdx++;
       }
     }
 
-    // Subtle drifting city mist / sparks
-    for (var sp = 0; sp < 8; sp++) {
-      var sx = w - posMod(scrollX * 0.4 + time * 15 + sp * 131, w + 40) + 20;
-      var sy = groundY - 20 - (sp * 23) % 90;
-      pxRect(ctx, sx, sy, 3, 3, (sp % 2 === 0) ? 'rgba(107,232,255,0.6)' : 'rgba(255,224,102,0.6)');
+    // Subtle calm city stars reflection
+    for (var sp = 0; sp < 4; sp++) {
+      var sx = w - posMod(scrollX * 0.25 + time * 10 + sp * 231, w + 40) + 20;
+      var sy = groundY - 24 - (sp * 29) % 80;
+      pxRect(ctx, sx, sy, 2, 2, 'rgba(180,220,255,0.35)');
     }
   }
 
@@ -606,154 +610,159 @@
     }
   }
 
-  function drawGalaxyGround(ctx, w, h, scrollX, time) {
+  function drawGalaxyGround(ctx, w, h, scrollX) {
     var y = h - GROUND_HEIGHT;
     var tile = 36;
     var off = posMod(scrollX, tile);
-    var pulse = (Math.sin(time * 4) + 1) * 0.5;
-    var neonCol = (pulse > 0.5) ? '#7af7ff' : '#ff70f5';
+    var neonCol = '#7af7ff';
 
     // Deep obsidian crystal base
     pxRect(ctx, 0, y + 12, w, GROUND_HEIGHT - 12, '#1d1038');
     pxRect(ctx, 0, y + 40, w, GROUND_HEIGHT - 40, '#110724');
 
-    // Glowing crystal top rim
+    // Steady crystal top rim (no harsh flashing)
     pxRect(ctx, 0, y, w, 12, '#7d2ae8');
     pxRect(ctx, 0, y, w, 4, neonCol);
 
     for (var x = -off; x < w + tile; x += tile) {
-      pxRect(ctx, x + 4, y + 6, 12, 4, '#d96bff');
-      pxRect(ctx, x + 22, y + 6, 8, 4, '#59f2ff');
+      pxRect(ctx, x + 4, y + 6, 12, 4, '#b86bff');
+      pxRect(ctx, x + 22, y + 6, 8, 4, '#59d6e8');
       // Geometric crystal tiles & energy veins
       pxRect(ctx, x, y + 12, 2, GROUND_HEIGHT - 12, '#2d1854');
       pxRect(ctx, x + 8, y + 24, 18, 4, '#4e208c');
-      pxRect(ctx, x + 12, y + 24, 8, 4, neonCol);
+      pxRect(ctx, x + 12, y + 24, 8, 4, '#7af7ff');
       pxRect(ctx, x + 6, y + 48, 12, 8, '#28134d');
       pxRect(ctx, x + 22, y + 54, 8, 4, '#a838e8');
     }
   }
 
   // =========================================================================
-  // LEVEL DEFINITIONS (6 distinct Czech-named biomes)
+  // LEVEL DEFINITIONS (6 distinct Czech-named biomes, smooth fair pacing)
   // =========================================================================
   var LEVELS = [
     {
       level: 1,
       name: 'Slunečná louka',
-      subtitle: 'Klidný start na rozkvetlé louce',
-      miceGoal: 5,
-      speed: 270,
-      spawnIntervalMin: 1.35,
-      spawnIntervalMax: 2.20,
+      subtitle: 'Klidný start • skákej i po obláčcích!',
+      miceGoal: 6,
+      speed: 235,
+      spawnIntervalMin: 1.55,
+      spawnIntervalMax: 2.35,
       mouseIntervalMin: 1.15,
-      mouseIntervalMax: 2.00,
+      mouseIntervalMax: 1.85,
       groundObstacles: ['bush', 'box', 'fence'],
       aerialObstacles: [],
       aerialChance: 0,
       doubleObstacleChance: 0,
-      goldenMouseChance: 0.12,
+      goldenMouseChance: 0.14,
       groundHeight: GROUND_HEIGHT,
       accentColor: '#4cc938',
+      platformStyle: 'meadow',
       drawBackground: drawMeadowBg,
       drawGround: drawMeadowGround
     },
     {
       level: 2,
       name: 'Podzimní les',
-      subtitle: 'Šustící listí a první ptáčci',
-      miceGoal: 7,
-      speed: 320,
-      spawnIntervalMin: 1.20,
-      spawnIntervalMax: 2.00,
+      subtitle: 'Šustící listí a dřevěné lávky',
+      miceGoal: 8,
+      speed: 265,
+      spawnIntervalMin: 1.40,
+      spawnIntervalMax: 2.15,
       mouseIntervalMin: 1.10,
-      mouseIntervalMax: 1.95,
+      mouseIntervalMax: 1.80,
       groundObstacles: ['mushroom', 'stump', 'fence'],
       aerialObstacles: ['bird'],
-      aerialChance: 0.14,
-      doubleObstacleChance: 0.08,
-      goldenMouseChance: 0.14,
+      aerialChance: 0.12,
+      doubleObstacleChance: 0.06,
+      goldenMouseChance: 0.15,
       groundHeight: GROUND_HEIGHT,
       accentColor: '#f58b2a',
+      platformStyle: 'autumn',
       drawBackground: drawAutumnBg,
       drawGround: drawAutumnGround
     },
     {
       level: 3,
       name: 'Noční město',
-      subtitle: 'Skoky po střechách pod hvězdami',
-      miceGoal: 9,
-      speed: 370,
-      spawnIntervalMin: 1.05,
-      spawnIntervalMax: 1.85,
+      subtitle: 'Klidná noc • střešní terasy a nebeská stezka',
+      miceGoal: 10,
+      speed: 295,
+      spawnIntervalMin: 1.28,
+      spawnIntervalMax: 2.00,
       mouseIntervalMin: 1.05,
-      mouseIntervalMax: 1.85,
+      mouseIntervalMax: 1.75,
       groundObstacles: ['trashcan', 'hydrant', 'box'],
       aerialObstacles: ['bat', 'plane'],
-      aerialChance: 0.22,
-      doubleObstacleChance: 0.15,
-      goldenMouseChance: 0.15,
+      aerialChance: 0.18,
+      doubleObstacleChance: 0.10,
+      goldenMouseChance: 0.16,
       groundHeight: GROUND_HEIGHT,
       accentColor: '#56c2ff',
+      platformStyle: 'city',
       drawBackground: drawCityBg,
       drawGround: drawCityGround
     },
     {
       level: 4,
       name: 'Zlatá poušť',
-      subtitle: 'Horké duny a starověké pyramidy',
-      miceGoal: 11,
-      speed: 420,
-      spawnIntervalMin: 0.95,
-      spawnIntervalMax: 1.70,
+      subtitle: 'Horké duny a pískovcové můstky',
+      miceGoal: 12,
+      speed: 325,
+      spawnIntervalMin: 1.18,
+      spawnIntervalMax: 1.88,
       mouseIntervalMin: 1.00,
-      mouseIntervalMax: 1.78,
+      mouseIntervalMax: 1.70,
       groundObstacles: ['cactus', 'rock', 'box'],
       aerialObstacles: ['bird'],
-      aerialChance: 0.26,
-      doubleObstacleChance: 0.22,
-      goldenMouseChance: 0.16,
+      aerialChance: 0.22,
+      doubleObstacleChance: 0.15,
+      goldenMouseChance: 0.17,
       groundHeight: GROUND_HEIGHT,
       accentColor: '#f5b027',
+      platformStyle: 'desert',
       drawBackground: drawDesertBg,
       drawGround: drawDesertGround
     },
     {
       level: 5,
       name: 'Zasněžené hory',
-      subtitle: 'Polární záře a mrazivé vrcholy',
-      miceGoal: 13,
-      speed: 470,
-      spawnIntervalMin: 0.88,
-      spawnIntervalMax: 1.55,
+      subtitle: 'Polární záře a ledové římsy',
+      miceGoal: 14,
+      speed: 355,
+      spawnIntervalMin: 1.08,
+      spawnIntervalMax: 1.74,
       mouseIntervalMin: 0.95,
-      mouseIntervalMax: 1.70,
+      mouseIntervalMax: 1.65,
       groundObstacles: ['snowdrift', 'icicle', 'rock'],
       aerialObstacles: ['bird', 'plane'],
-      aerialChance: 0.30,
-      doubleObstacleChance: 0.26,
-      goldenMouseChance: 0.18,
+      aerialChance: 0.25,
+      doubleObstacleChance: 0.18,
+      goldenMouseChance: 0.19,
       groundHeight: GROUND_HEIGHT,
       accentColor: '#66f0ff',
+      platformStyle: 'snow',
       drawBackground: drawSnowBg,
       drawGround: drawSnowGround
     },
     {
       level: 6,
       name: 'Kouzelná galaxie',
-      subtitle: 'Vesmírná mlhovina a létající talíře',
-      miceGoal: 15,
-      speed: 520,
-      spawnIntervalMin: 0.80,
-      spawnIntervalMax: 1.45,
-      mouseIntervalMin: 0.90,
-      mouseIntervalMax: 1.60,
+      subtitle: 'Vesmírné ostrůvky a létající talíře',
+      miceGoal: 16,
+      speed: 385,
+      spawnIntervalMin: 1.00,
+      spawnIntervalMax: 1.62,
+      mouseIntervalMin: 0.92,
+      mouseIntervalMax: 1.58,
       groundObstacles: ['crystal', 'rock', 'icicle'],
       aerialObstacles: ['ufo', 'bat'],
-      aerialChance: 0.34,
-      doubleObstacleChance: 0.30,
-      goldenMouseChance: 0.20,
+      aerialChance: 0.28,
+      doubleObstacleChance: 0.22,
+      goldenMouseChance: 0.22,
       groundHeight: GROUND_HEIGHT,
       accentColor: '#d96bff',
+      platformStyle: 'galaxy',
       drawBackground: drawGalaxyBg,
       drawGround: drawGalaxyGround
     }
@@ -780,37 +789,38 @@
         goldenMouseChance: base.goldenMouseChance,
         groundHeight: base.groundHeight,
         accentColor: base.accentColor,
+        platformStyle: base.platformStyle,
         drawBackground: base.drawBackground,
         drawGround: base.drawGround
       };
     }
 
-    // Level 7+: cycle biomes with continuously escalating difficulty
+    // Level 7+: cycle biomes with smooth, fair escalation (capped so it stays polished!)
     var idx = (lvl - 1) % LEVELS.length;
     var extra = lvl - LEVELS.length;
     var cycle = Math.floor((lvl - 1) / LEVELS.length) + 1;
     var tmpl = LEVELS[idx];
 
-    // Ensure level 7+ meadow still gets aerial obstacles so difficulty keeps escalating
     var aerialObs = tmpl.aerialObstacles.length > 0 ? tmpl.aerialObstacles.slice() : ['bird'];
 
     return {
       level: lvl,
       name: tmpl.name,
       subtitle: 'Mistrovská výzva • Cyklus ' + cycle,
-      miceGoal: 15 + extra * 2,
-      speed: Math.min(760, 520 + extra * 28),
-      spawnIntervalMin: Math.max(0.55, 0.80 - extra * 0.03),
-      spawnIntervalMax: Math.max(1.05, 1.45 - extra * 0.04),
-      mouseIntervalMin: Math.max(0.70, 0.90 - extra * 0.02),
-      mouseIntervalMax: Math.max(1.25, 1.60 - extra * 0.03),
+      miceGoal: 16 + extra * 2,
+      speed: Math.min(465, 385 + extra * 14),
+      spawnIntervalMin: Math.max(0.84, 1.00 - extra * 0.025),
+      spawnIntervalMax: Math.max(1.38, 1.62 - extra * 0.03),
+      mouseIntervalMin: Math.max(0.82, 0.92 - extra * 0.015),
+      mouseIntervalMax: Math.max(1.38, 1.58 - extra * 0.02),
       groundObstacles: tmpl.groundObstacles.slice(),
       aerialObstacles: aerialObs,
-      aerialChance: Math.min(0.55, 0.34 + extra * 0.025),
-      doubleObstacleChance: Math.min(0.55, 0.30 + extra * 0.025),
-      goldenMouseChance: Math.min(0.28, 0.20 + extra * 0.01),
+      aerialChance: Math.min(0.38, 0.28 + extra * 0.018),
+      doubleObstacleChance: Math.min(0.30, 0.22 + extra * 0.015),
+      goldenMouseChance: Math.min(0.28, 0.22 + extra * 0.01),
       groundHeight: GROUND_HEIGHT,
       accentColor: tmpl.accentColor,
+      platformStyle: tmpl.platformStyle,
       drawBackground: tmpl.drawBackground,
       drawGround: tmpl.drawGround
     };

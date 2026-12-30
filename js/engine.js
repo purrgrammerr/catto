@@ -94,6 +94,7 @@
     // World & timing
     this.scrollX = 0;
     this.time = 0;
+    this.currentSpeed = this.config.speed || 235;
     this.lastFrameTime = 0;
     this.rafId = null;
 
@@ -105,6 +106,8 @@
       h: 48,
       vy: 0,
       onGround: true,
+      onPlatform: null,
+      dropThroughTimer: 0,
       jumpsUsed: 0,
       coyoteTimer: 0,
       jumpBufferTimer: 0,
@@ -117,12 +120,16 @@
     // Dynamic entities
     this.obstacles = [];
     this.mice = [];
+    this.platforms = [];
+    this.bouncePads = [];
     this.particles = [];
     this.floatingTexts = [];
 
     // Spawners
-    this.obstacleTimer = 1.25;
-    this.mouseTimer = 0.9;
+    this.obstacleTimer = 1.4;
+    this.mouseTimer = 0.85;
+    this.routeTimer = 2.6;
+    this.lastRouteType = -1;
 
     // Visual effects
     this.shakeTimer = 0;
@@ -200,11 +207,14 @@
     this.miceCollected = 0;
     this.totalMiceCollected = 0;
     this.scrollX = 0;
+    this.currentSpeed = this.config.speed || 235;
 
     var groundY = this.getGroundY();
     this.cat.y = groundY - this.cat.h;
     this.cat.vy = 0;
     this.cat.onGround = true;
+    this.cat.onPlatform = null;
+    this.cat.dropThroughTimer = 0;
     this.cat.jumpsUsed = 0;
     this.cat.coyoteTimer = 0;
     this.cat.jumpBufferTimer = 0;
@@ -214,11 +224,15 @@
 
     this.obstacles = [];
     this.mice = [];
+    this.platforms = [];
+    this.bouncePads = [];
     this.particles = [];
     this.floatingTexts = [];
 
-    this.obstacleTimer = 1.2;
-    this.mouseTimer = 0.75;
+    this.obstacleTimer = 1.35;
+    this.mouseTimer = 0.8;
+    this.routeTimer = 2.4;
+    this.lastRouteType = -1;
     this.shakeTimer = 0;
     this.shakeMagnitude = 0;
     this.levelBannerTimer = 0;
@@ -293,6 +307,24 @@
     }
   };
 
+  GameEngine.prototype.dropDown = function () {
+    if (this.audio) this.audio.unlock();
+    if (this.state !== 'playing') return;
+    if (this.cat.onPlatform) {
+      this.cat.dropThroughTimer = 0.24;
+      this.cat.onPlatform = null;
+      this.cat.onGround = false;
+      this.cat.y += 6;
+      this.cat.vy = 210;
+      this.cat.jumpsUsed = 1; // Still allow 1 mid-air recovery jump if desired!
+      this.spawnDust(this.cat.x + this.cat.w * 0.5, this.cat.y + this.cat.h, 5, '#d8f0ff');
+    } else if (!this.cat.onGround && this.cat.vy < 480) {
+      // Fast-fall when already in mid-air so player can drop quickly onto lower mice
+      this.cat.dropThroughTimer = 0.22;
+      this.cat.vy = 520;
+    }
+  };
+
   GameEngine.prototype.tryExecuteJump = function () {
     var cat = this.cat;
     var canGroundJump = cat.onGround || cat.coyoteTimer > 0;
@@ -300,10 +332,11 @@
     if (canGroundJump && cat.jumpsUsed === 0) {
       cat.vy = this.JUMP_VEL;
       cat.onGround = false;
+      cat.onPlatform = null;
       cat.coyoteTimer = 0;
       cat.jumpBufferTimer = 0;
       cat.jumpsUsed = 1;
-      this.spawnDust(cat.x + cat.w * 0.45, this.getGroundY(), 7, '#f5e9d3');
+      this.spawnDust(cat.x + cat.w * 0.45, cat.y + cat.h, 7, '#f5e9d3');
       if (this.audio) this.audio.playJump();
       return true;
     }
@@ -346,11 +379,13 @@
       this.cat.y = groundY - this.cat.h;
       this.cat.vy = 0;
       this.cat.onGround = true;
+      this.cat.onPlatform = null;
       this.cat.jumpsUsed = 0;
     }
 
-    this.obstacleTimer = 1.65;
+    this.obstacleTimer = 1.75;
     this.mouseTimer = 1.1;
+    this.routeTimer = Math.max(this.routeTimer, 1.8);
 
     this.showLevelBanner(this.config.level, this.config.name, this.config.subtitle, 1.8);
     this.spawnConfetti(48);
@@ -402,7 +437,9 @@
       return;
     }
 
-    var speed = this.config.speed || 270;
+    var targetSpeed = this.config.speed || 235;
+    this.currentSpeed += (targetSpeed - this.currentSpeed) * Math.min(1, dt * 3.5);
+    var speed = this.currentSpeed;
     var groundY = this.getGroundY();
 
     // Scroll & distance score
@@ -417,6 +454,9 @@
     if (this.cat.hurtAnimTimer > 0) {
       this.cat.hurtAnimTimer = Math.max(0, this.cat.hurtAnimTimer - dt);
     }
+    if (this.cat.dropThroughTimer > 0) {
+      this.cat.dropThroughTimer = Math.max(0, this.cat.dropThroughTimer - dt);
+    }
     if (this.shakeTimer > 0) {
       this.shakeTimer = Math.max(0, this.shakeTimer - dt);
     }
@@ -424,8 +464,13 @@
       this.levelBannerTimer = Math.max(0, this.levelBannerTimer - dt);
     }
 
+    // Move platforms & bounce pads first so landing checks use up-to-date X
+    this.updatePlatforms(dt, speed);
+    this.updateBouncePads(dt, speed);
+
     // Cat physics
     var wasOnGround = this.cat.onGround;
+    var prevBottom = this.cat.y + this.cat.h;
     if (this.cat.onGround) {
       this.cat.coyoteTimer = this.COYOTE_TIME;
     } else if (this.cat.coyoteTimer > 0) {
@@ -440,13 +485,46 @@
     this.cat.vy += grav * dt;
     this.cat.y += this.cat.vy * dt;
 
-    if (this.cat.y + this.cat.h >= groundY) {
+    var newBottom = this.cat.y + this.cat.h;
+    var landedPlatform = null;
+
+    // One-way platform landing check (only while falling and not dropping through)
+    if (this.cat.vy >= 0 && this.cat.dropThroughTimer <= 0) {
+      var catLeft = this.cat.x + 12;
+      var catRight = this.cat.x + this.cat.w - 12;
+      for (var pIdx = 0; pIdx < this.platforms.length; pIdx++) {
+        var plat = this.platforms[pIdx];
+        if (catRight > plat.x + 4 && catLeft < plat.x + plat.w - 4) {
+          if (prevBottom <= plat.y + 12 && newBottom >= plat.y) {
+            landedPlatform = plat;
+            break;
+          }
+        }
+      }
+    }
+
+    if (landedPlatform) {
+      this.cat.y = landedPlatform.y - this.cat.h;
+      this.cat.vy = 0;
+      if (!wasOnGround) {
+        this.spawnDust(this.cat.x + this.cat.w * 0.5, landedPlatform.y, 5, landedPlatform.tier === 'sky' ? '#ffffff' : '#e8dcc5');
+      }
+      this.cat.onGround = true;
+      this.cat.onPlatform = landedPlatform;
+      this.cat.jumpsUsed = 0;
+      this.cat.coyoteTimer = this.COYOTE_TIME;
+
+      if (this.cat.jumpBufferTimer > 0) {
+        this.tryExecuteJump();
+      }
+    } else if (this.cat.y + this.cat.h >= groundY) {
       this.cat.y = groundY - this.cat.h;
       this.cat.vy = 0;
       if (!wasOnGround) {
         this.spawnDust(this.cat.x + this.cat.w * 0.5, groundY, 5, '#e8dcc5');
       }
       this.cat.onGround = true;
+      this.cat.onPlatform = null;
       this.cat.jumpsUsed = 0;
       this.cat.coyoteTimer = this.COYOTE_TIME;
 
@@ -456,12 +534,22 @@
       }
     } else {
       this.cat.onGround = false;
+      this.cat.onPlatform = null;
     }
 
+    // Check bounce pads (launching up to the sky clouds!)
+    this.checkBouncePadCollisions();
+
     // Prevent flying above canvas top
-    if (this.cat.y < 14) {
-      this.cat.y = 14;
+    if (this.cat.y < 10) {
+      this.cat.y = 10;
       if (this.cat.vy < 0) this.cat.vy = 0;
+    }
+
+    // Spawn multi-path routes (sky cloud paths, mid bridges, bounce pads)
+    this.routeTimer -= dt;
+    if (this.routeTimer <= 0) {
+      this.spawnRouteSet();
     }
 
     // Spawn obstacles
@@ -587,18 +675,136 @@
   };
 
   GameEngine.prototype.spawnSingleMouse = function (x, y, forceGolden) {
-    var goldenChance = (this.config && this.config.goldenMouseChance) || 0.12;
+    var goldenChance = (this.config && this.config.goldenMouseChance) || 0.14;
     var isGolden = forceGolden === true ? true : (Math.random() < goldenChance);
     this.mice.push({
       x: x,
       y: y,
       baseY: y,
-      w: 34,
-      h: 24,
+      w: 38,
+      h: 26,
       isGolden: isGolden,
       phase: Math.random() * Math.PI * 2,
       collected: false
     });
+  };
+
+  // --- Multi-Path Routes (Sky Clouds, Mid Bridges, Bounce Pads) ---
+
+  GameEngine.prototype.updatePlatforms = function (dt, speed) {
+    for (var i = this.platforms.length - 1; i >= 0; i--) {
+      var p = this.platforms[i];
+      p.x -= speed * dt;
+      if (p.x + p.w < -80) {
+        if (this.cat.onPlatform === p) {
+          this.cat.onPlatform = null;
+        }
+        this.platforms.splice(i, 1);
+      }
+    }
+  };
+
+  GameEngine.prototype.updateBouncePads = function (dt, speed) {
+    for (var i = this.bouncePads.length - 1; i >= 0; i--) {
+      var b = this.bouncePads[i];
+      b.x -= speed * dt;
+      if (b.bounceAnim > 0) {
+        b.bounceAnim = Math.max(0, b.bounceAnim - dt * 3.5);
+      }
+      if (b.x + b.w < -60) {
+        this.bouncePads.splice(i, 1);
+      }
+    }
+  };
+
+  GameEngine.prototype.checkBouncePadCollisions = function () {
+    if (this.cat.vy < -150) return;
+    var catFeetBox = {
+      x: this.cat.x + 8,
+      y: this.cat.y + this.cat.h - 14,
+      w: this.cat.w - 16,
+      h: 16
+    };
+    for (var i = 0; i < this.bouncePads.length; i++) {
+      var b = this.bouncePads[i];
+      var padBox = { x: b.x - 4, y: b.y - 4, w: b.w + 8, h: b.h + 6 };
+      if (this.rectsOverlap(catFeetBox, padBox)) {
+        this.cat.vy = -960;
+        this.cat.onGround = false;
+        this.cat.onPlatform = null;
+        this.cat.jumpsUsed = 1; // Still allows 1 mid-air double jump to steer onto high clouds!
+        this.cat.dropThroughTimer = 0;
+        b.bounceAnim = 1;
+        this.spawnSparkles(b.x + b.w * 0.5, b.y, 14, '#66f7ff');
+        this.addFloatingText(b.x + b.w * 0.5, b.y - 16, 'VZHŮRU! ☁', '#66f7ff', 0.95);
+        if (this.audio && typeof this.audio.playBounce === 'function') {
+          this.audio.playBounce();
+        } else if (this.audio) {
+          this.audio.playDoubleJump();
+        }
+        break;
+      }
+    }
+  };
+
+  GameEngine.prototype.spawnRouteSet = function () {
+    var groundY = this.getGroundY();
+    var style = (this.config && this.config.platformStyle) ? this.config.platformStyle : 'meadow';
+    var startX = this.width + 70;
+
+    // Avoid overlapping existing platforms
+    for (var i = 0; i < this.platforms.length; i++) {
+      var ex = this.platforms[i];
+      if (ex.x + ex.w + 90 > startX) {
+        startX = ex.x + ex.w + 90;
+      }
+    }
+
+    // Pick a route type different from the last one for fun variety
+    var pattern = Math.floor(Math.random() * 3);
+    if (pattern === this.lastRouteType) {
+      pattern = (pattern + 1) % 3;
+    }
+    this.lastRouteType = pattern;
+
+    if (pattern === 0) {
+      // Pattern 0: Bridge Split (choose Mid Bridge OR Ground Path below)
+      var midY = groundY - 122;
+      var bridgeW = 260;
+      this.platforms.push({ x: startX, y: midY, w: bridgeW, h: 20, tier: 'mid', style: style });
+      // Mice along upper bridge
+      this.spawnSingleMouse(startX + 44, midY - 36);
+      this.spawnSingleMouse(startX + 112, midY - 36);
+      this.spawnSingleMouse(startX + 180, midY - 36);
+      // Tempting mice on lower ground path (can drop down to grab!)
+      this.spawnSingleMouse(startX + 82, groundY - 30);
+      this.spawnSingleMouse(startX + 150, groundY - 30, true);
+    } else if (pattern === 1) {
+      // Pattern 1: Sky Cloud Route ("Cesta do nebes!") with Bounce Pad
+      var skyY1 = groundY - 228;
+      var skyY2 = groundY - 252;
+      this.bouncePads.push({ x: startX, y: groundY - 20, w: 46, h: 20, bounceAnim: 0 });
+      this.platforms.push({ x: startX + 110, y: skyY1, w: 190, h: 20, tier: 'sky', style: style });
+      this.platforms.push({ x: startX + 350, y: skyY2, w: 200, h: 20, tier: 'sky', style: style });
+      // Rewarding mice trail in the clouds + golden mouse at the peak!
+      this.spawnSingleMouse(startX + 145, skyY1 - 38);
+      this.spawnSingleMouse(startX + 215, skyY1 - 38);
+      this.spawnSingleMouse(startX + 395, skyY2 - 38);
+      this.spawnSingleMouse(startX + 468, skyY2 - 42, true);
+    } else {
+      // Pattern 2: Stepping Stairs up to the Sky (Ground -> Mid Bridge -> Sky Cloud)
+      var stepMidY = groundY - 112;
+      var stepSkyY = groundY - 216;
+      this.platforms.push({ x: startX, y: stepMidY, w: 175, h: 20, tier: 'mid', style: style });
+      this.platforms.push({ x: startX + 225, y: stepSkyY, w: 220, h: 20, tier: 'sky', style: style });
+      this.spawnSingleMouse(startX + 64, stepMidY - 36);
+      this.spawnSingleMouse(startX + 265, stepSkyY - 38);
+      this.spawnSingleMouse(startX + 335, stepSkyY - 40, true);
+      // Optional lower ground mouse if player drops down
+      this.spawnSingleMouse(startX + 290, groundY - 30);
+    }
+
+    this.routeTimer = randRange(3.6, 5.0);
   };
 
   GameEngine.prototype.spawnMouseGroup = function () {
@@ -946,7 +1152,29 @@
       this.config.drawGround(ctx, w, h, this.scrollX, this.time);
     }
 
-    // 3. Mini mice
+    // 2b. Multi-path Platforms (Mid bridges & Sky cloud paths)
+    for (var plIdx = 0; plIdx < this.platforms.length; plIdx++) {
+      var pl = this.platforms[plIdx];
+      if (this.sprites && typeof this.sprites.drawPlatform === 'function') {
+        this.sprites.drawPlatform(ctx, pl.x, pl.y, pl.w, pl.h, pl.tier, pl.style, this.time);
+      } else {
+        ctx.fillStyle = pl.tier === 'sky' ? '#ffffff' : '#8f5932';
+        ctx.fillRect(Math.round(pl.x), Math.round(pl.y), pl.w, pl.h);
+      }
+    }
+
+    // 2c. Bounce Pads (Spring launch pads to the sky)
+    for (var bpIdx = 0; bpIdx < this.bouncePads.length; bpIdx++) {
+      var bp = this.bouncePads[bpIdx];
+      if (this.sprites && typeof this.sprites.drawBouncePad === 'function') {
+        this.sprites.drawBouncePad(ctx, bp.x, bp.y, bp.w, bp.h, this.time, bp.bounceAnim);
+      } else {
+        ctx.fillStyle = '#ff5ca8';
+        ctx.fillRect(Math.round(bp.x), Math.round(bp.y), bp.w, bp.h);
+      }
+    }
+
+    // 3. Mini mice (drawn with friendly glow)
     for (var i = 0; i < this.mice.length; i++) {
       var m = this.mice[i];
       if (this.sprites && typeof this.sprites.drawMouse === 'function') {
@@ -957,9 +1185,20 @@
       }
     }
 
-    // 4. Obstacles
+    // 4. Obstacles (plus subtle right-edge warning for incoming aerial hazards)
     for (var j = 0; j < this.obstacles.length; j++) {
       var o = this.obstacles[j];
+      if (o.aerial && o.x > w - 8 && o.x < w + 240) {
+        var warnY = Math.max(24, Math.min(h - 96, Math.round(o.y + o.h * 0.5)));
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 65, 90, 0.88)';
+        ctx.fillRect(w - 28, warnY - 12, 22, 24);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 16px Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('!', w - 17, warnY + 6);
+        ctx.restore();
+      }
       if (this.sprites && typeof this.sprites.drawObstacle === 'function') {
         this.sprites.drawObstacle(ctx, Math.round(o.x), Math.round(o.y), o.w, o.h, o.type, this.time);
       } else {
@@ -1103,10 +1342,13 @@
         y: Math.round(this.cat.y),
         vy: Math.round(this.cat.vy),
         onGround: this.cat.onGround,
+        onPlatform: !!this.cat.onPlatform,
         jumpsUsed: this.cat.jumpsUsed
       },
       obstaclesCount: this.obstacles.length,
       miceCount: this.mice.length,
+      platformsCount: this.platforms.length,
+      bouncePadsCount: this.bouncePads.length,
       muted: this.audio && typeof this.audio.isMuted === 'function' ? this.audio.isMuted() : false
     };
   };

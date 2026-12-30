@@ -418,6 +418,30 @@
       });
     },
 
+    // Fun spring bounce sound (launching up to sky clouds)
+    playBounce: function () {
+      if (!canPlaySound()) {
+        return;
+      }
+      playTone({
+        type: 'triangle',
+        freq: 220,
+        endFreq: 980,
+        duration: 0.22,
+        volume: 0.24,
+        attack: 0.005
+      });
+      playTone({
+        type: 'square',
+        freq: 360,
+        endFreq: 1180,
+        duration: 0.16,
+        volume: 0.12,
+        attack: 0.005,
+        delay: 0.04
+      });
+    },
+
     // Cute squeaky coin/pickup arpeggio
     playMouse: function () {
       if (!canPlaySound()) {

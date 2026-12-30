@@ -299,18 +299,26 @@
     var key = (isGolden ? 'mouse_gold_' : 'mouse_gray_') + frame;
     var sprite = buildSpriteCanvas(key, MOUSE_FRAMES[frame], pal);
 
-    // Subtle golden aura & animated pixel sparkles when golden
-    if (isGolden) {
-      ctx.save();
-      var pulse = 0.22 + 0.14 * Math.sin(t * 8);
-      ctx.fillStyle = 'rgba(255, 224, 71, ' + pulse.toFixed(3) + ')';
-      var cx = x + w * 0.5;
-      var cy = y + h * 0.5;
-      ctx.beginPath();
-      ctx.arc(cx, cy, Math.max(w, h) * 0.62, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
+    // Unmistakable FRIENDLY collectible aura (so mice pop out from hazards & backgrounds!)
+    ctx.save();
+    var cx = x + w * 0.5;
+    var cy = y + h * 0.5;
+    var rad = Math.max(w, h) * (isGolden ? 0.72 : 0.62);
+    var pulse = 0.24 + 0.10 * Math.sin(t * 6);
+    ctx.fillStyle = isGolden
+      ? 'rgba(255, 224, 71, ' + (pulse + 0.12).toFixed(3) + ')'
+      : 'rgba(110, 255, 200, ' + pulse.toFixed(3) + ')';
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp bright inner ring so it reads as a collectible in 50ms
+    ctx.strokeStyle = isGolden ? 'rgba(255, 245, 160, 0.85)' : 'rgba(180, 255, 225, 0.75)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad * 0.82, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
 
     drawCached(ctx, sprite, x, y, w, h);
 
@@ -320,10 +328,10 @@
       var px = Math.max(2, Math.round(w / 10));
       var phase = Math.floor(t * 8) % 4;
       var sparkles = [
-        { ox: 0.15, oy: 0.10, p: 0 },
-        { ox: 0.88, oy: 0.12, p: 1 },
-        { ox: 0.55, oy: -0.10, p: 2 },
-        { ox: 0.95, oy: 0.72, p: 3 }
+        { ox: 0.12, oy: 0.08, p: 0 },
+        { ox: 0.88, oy: 0.10, p: 1 },
+        { ox: 0.52, oy: -0.14, p: 2 },
+        { ox: 0.94, oy: 0.74, p: 3 }
       ];
       for (var i = 0; i < sparkles.length; i++) {
         var sp = sparkles[i];
@@ -805,25 +813,143 @@
     var data = OBSTACLE_DATA[type] || OBSTACLE_DATA.box;
     var frameIdx = 0;
     if (data.frames.length > 1) {
-      var rate = (type === 'plane') ? 14 : 7;
+      var rate = (type === 'plane') ? 12 : 6;
       frameIdx = Math.floor(t * rate) % data.frames.length;
     }
 
-    // Subtle glow for crystal & ufo
-    if (type === 'crystal' || type === 'ufo') {
-      ctx.save();
-      var glowAlpha = 0.18 + 0.10 * Math.sin(t * 6);
-      ctx.fillStyle = (type === 'crystal')
-        ? 'rgba(224, 64, 251, ' + glowAlpha.toFixed(3) + ')'
-        : 'rgba(102, 247, 255, ' + glowAlpha.toFixed(3) + ')';
+    var isAerial = (type === 'bird' || type === 'bat' || type === 'plane' || type === 'ufo');
+
+    // Clear DANGER indicator so hazards are instantly distinguishable from friendly mice
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    var rx = Math.round(x);
+    var ry = Math.round(y);
+    var rw = Math.round(w);
+    var rh = Math.round(h);
+
+    if (isAerial) {
+      // Subtle crimson danger halo behind flying hazards
+      ctx.fillStyle = 'rgba(255, 65, 90, 0.22)';
       ctx.beginPath();
-      ctx.arc(x + w * 0.5, y + h * 0.5, Math.max(w, h) * 0.58, 0, Math.PI * 2);
+      ctx.arc(rx + rw * 0.5, ry + rh * 0.5, Math.max(rw, rh) * 0.58, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
+    } else {
+      // Crisp grounded shadow + subtle crimson base warning strip
+      ctx.fillStyle = 'rgba(15, 5, 10, 0.36)';
+      ctx.fillRect(rx - 2, ry + rh - 3, rw + 4, 6);
+      ctx.fillStyle = 'rgba(255, 70, 90, 0.65)';
+      ctx.fillRect(rx + 2, ry + rh - 2, rw - 4, 3);
     }
+    ctx.restore();
 
     var sprite = buildSpriteCanvas('obs_' + type + '_' + frameIdx, data.frames[frameIdx], data.palette);
     drawCached(ctx, sprite, x, y, w, h);
+  }
+
+  // =========================================================================
+  // PLATFORMS (Mid Bridges & Sky Cloud Paths "do nebes")
+  // =========================================================================
+  var PLATFORM_THEMES = {
+    meadow: { top: '#6be354', body: '#8f5932', dark: '#5e361a', trim: '#b8ff9e' },
+    autumn: { top: '#f5a638', body: '#753f24', dark: '#4a2412', trim: '#ffe082' },
+    city:   { top: '#8b99bd', body: '#3b466b', dark: '#222945', trim: '#6be8ff' },
+    desert: { top: '#ffe184', body: '#cc812b', dark: '#8f5016', trim: '#fff6c2' },
+    snow:   { top: '#ffffff', body: '#68b2db', dark: '#36688f', trim: '#dff5ff' },
+    galaxy: { top: '#7af7ff', body: '#5f259c', dark: '#311059', trim: '#ff99ff' }
+  };
+
+  function drawPlatform(ctx, x, y, w, h, tier, style) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    var rx = Math.round(x);
+    var ry = Math.round(y);
+    var rw = Math.round(w);
+    var rh = Math.round(h);
+
+    if (tier === 'sky') {
+      // Magical fluffy pixel cloud platform ("Nebeská stezka")
+      ctx.fillStyle = 'rgba(255, 240, 160, 0.22)';
+      ctx.fillRect(rx - 4, ry - 4, rw + 8, rh + 8);
+      // Puff domes along top
+      for (var cx = rx + 6; cx < rx + rw - 16; cx += 22) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(cx, ry - 4, 16, 6);
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(rx + 4, ry, rw - 8, rh - 4);
+      ctx.fillStyle = '#e3f4ff';
+      ctx.fillRect(rx, ry + 4, rw, rh - 6);
+      // Soft golden-sky underside
+      ctx.fillStyle = '#b9dcff';
+      ctx.fillRect(rx + 6, ry + rh - 4, rw - 12, 4);
+      // Subtle golden top edge line so landing surface is unmistakable
+      ctx.fillStyle = '#ffe57f';
+      ctx.fillRect(rx + 4, ry, rw - 8, 2);
+    } else {
+      // Solid biome-styled mid-level bridge/ledge
+      var th = PLATFORM_THEMES[style] || PLATFORM_THEMES.meadow;
+      // Outer dark pixel border
+      ctx.fillStyle = '#141124';
+      ctx.fillRect(rx - 2, ry - 2, rw + 4, rh + 4);
+      // Main body
+      ctx.fillStyle = th.body;
+      ctx.fillRect(rx, ry + 5, rw, rh - 5);
+      // Bottom shade
+      ctx.fillStyle = th.dark;
+      ctx.fillRect(rx, ry + rh - 5, rw, 5);
+      // Plank/tile seams
+      for (var sx = rx + 24; sx < rx + rw - 8; sx += 28) {
+        ctx.fillStyle = th.dark;
+        ctx.fillRect(sx, ry + 6, 3, rh - 8);
+      }
+      // Bright landing top surface
+      ctx.fillStyle = th.top;
+      ctx.fillRect(rx, ry, rw, 6);
+      ctx.fillStyle = th.trim;
+      ctx.fillRect(rx, ry, rw, 2);
+    }
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // BOUNCE PAD (Spring / Trampoline launching cat to the sky!)
+  // =========================================================================
+  function drawBouncePad(ctx, x, y, w, h, animTime, bounceAnim) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    var rx = Math.round(x);
+    var ry = Math.round(y);
+    var rw = Math.round(w);
+    var rh = Math.round(h);
+    var stretch = bounceAnim > 0 ? Math.round(Math.sin(bounceAnim * Math.PI) * 8) : 0;
+
+    // Soft inviting cyan-gold glow
+    ctx.fillStyle = 'rgba(92, 240, 255, 0.22)';
+    ctx.fillRect(rx - 4, ry - 6 - stretch, rw + 8, rh + 8 + stretch);
+
+    // Base plate
+    ctx.fillStyle = '#23284a';
+    ctx.fillRect(rx + 2, ry + rh - 5, rw - 4, 5);
+    // Spring coils
+    ctx.fillStyle = '#ffd95a';
+    ctx.fillRect(rx + 8, ry + 6 - stretch, 4, rh - 10 + stretch);
+    ctx.fillRect(rx + rw - 12, ry + 6 - stretch, 4, rh - 10 + stretch);
+    // Bouncy cushion top
+    ctx.fillStyle = '#18142b';
+    ctx.fillRect(rx - 1, ry - 1 - stretch, rw + 2, 9);
+    ctx.fillStyle = '#ff5ca8';
+    ctx.fillRect(rx, ry - stretch, rw, 7);
+    ctx.fillStyle = '#ffb8dc';
+    ctx.fillRect(rx + 3, ry - stretch, rw - 6, 3);
+
+    // Gentle floating upward arrow above pad so player knows it launches UP!
+    var arrowBob = Math.round(Math.sin((animTime || 0) * 6) * 3);
+    var ax = rx + Math.round(rw * 0.5);
+    var ay = ry - 12 - stretch + arrowBob;
+    ctx.fillStyle = '#66f7ff';
+    ctx.fillRect(ax - 2, ay - 4, 4, 3);
+    ctx.fillRect(ax - 5, ay - 1, 10, 3);
+    ctx.restore();
   }
 
   // =========================================================================
@@ -869,6 +995,8 @@
     drawCat: drawCat,
     drawMouse: drawMouse,
     drawObstacle: drawObstacle,
+    drawPlatform: drawPlatform,
+    drawBouncePad: drawBouncePad,
     drawHeart: drawHeart
   };
 })();

@@ -51,6 +51,7 @@
     var btnPauseRestart = document.getElementById('btnPauseRestart');
     var btnRestart = document.getElementById('btnRestart');
     var btnJump = document.getElementById('btnJump');
+    var btnDrop = document.getElementById('btnDrop');
 
     var lastRenderedLives = -1;
     var lastRenderedScore = -1;
@@ -198,6 +199,14 @@
         return;
       }
 
+      if (code === 'ArrowDown' || code === 'KeyS') {
+        e.preventDefault();
+        if (game.state === 'playing') {
+          game.dropDown();
+        }
+        return;
+      }
+
       if (code === 'Enter') {
         if (game.state === 'start' || game.state === 'gameover') {
           e.preventDefault();
@@ -271,6 +280,22 @@
     if (btnJump) {
       btnJump.addEventListener('pointerdown', handleJumpPress);
       btnJump.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    }
+    if (btnDrop) {
+      btnDrop.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        if (window.Catto.Audio && typeof window.Catto.Audio.unlock === 'function') {
+          window.Catto.Audio.unlock();
+        }
+        btnDrop.classList.add('pressed');
+        if (game.state === 'playing') {
+          game.dropDown();
+        }
+      });
+      btnDrop.addEventListener('pointerup', function () { btnDrop.classList.remove('pressed'); });
+      btnDrop.addEventListener('pointercancel', function () { btnDrop.classList.remove('pressed'); });
+      btnDrop.addEventListener('pointerleave', function () { btnDrop.classList.remove('pressed'); });
+      btnDrop.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     }
     canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 

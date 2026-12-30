@@ -55,9 +55,9 @@
           <p class="game-subtitle">Pixelová kočička</p>
 
           <ul class="instructions">
-            <li><kbd>Klepnutí</kbd> / <kbd>Mezerník</kbd> / <kbd>↑</kbd> — <strong>Skok</strong></li>
-            <li><strong>2× klepnutí</strong> — <strong>Dvojitý skok</strong></li>
-            <li>Sbírej <strong>mini myšky</strong> pro postup do další krajiny!</li>
+            <li><kbd>Klepnutí</kbd> / <kbd>Mezerník</kbd> / <kbd>↑</kbd> — <strong>Skok</strong> (2× <strong>Dvojitý skok</strong>)</li>
+            <li><kbd>⬇ Dolů</kbd> / <kbd>↓</kbd> / <kbd>S</kbd> — <strong>Seskočit dolů</strong> z můstku či obláčku</li>
+            <li>Sbírej <strong>svítící mini myšky</strong>, využívej pružiny do nebes a vyhýbej se překážkám!</li>
           </ul>
 
           <p class="start-best hidden" id="startBestWrap">
@@ -119,14 +119,20 @@
     </main>
 
     <div class="mobile-controls" id="mobileControls" aria-label="Dotykové ovládání">
+      <button type="button" class="drop-pad" id="btnDrop" aria-label="Seskočit dolů">
+        <span class="drop-pad-main">⬇</span>
+        <span class="drop-pad-sub">DOLŮ</span>
+      </button>
       <button type="button" class="jump-pad" id="btnJump" aria-label="Skok">
         <span class="jump-pad-main">⬆ SKOK</span>
-        <span class="jump-pad-sub">2× dvojitý skok • lze klepat i na obrazovku</span>
+        <span class="jump-pad-sub">2× dvojitý skok • pružiny vedou do nebes</span>
       </button>
     </div>
 
     <footer class="footer-hints">
-      <span><kbd>Mezerník</kbd> / <kbd>↑</kbd> / <kbd>W</kbd> / Klik: Skok (2× Dvojitý skok)</span>
+      <span><kbd>Mezerník</kbd> / <kbd>↑</kbd> / <kbd>W</kbd>: Skok (2×)</span>
+      <span class="sep">•</span>
+      <span><kbd>↓</kbd> / <kbd>S</kbd>: Dolů</span>
       <span class="sep">•</span>
       <span><kbd>P</kbd> / <kbd>Esc</kbd>: Pauza</span>
       <span class="sep">•</span>
