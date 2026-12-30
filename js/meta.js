@@ -228,7 +228,7 @@
     }
   ];
 
-  // 10 Czech achievements (one-time rewards, 15-65 pawCoins)
+  // 12 Czech achievements (one-time rewards)
   var ACHIEVEMENT_DEFS = [
     {
       id: 'first_steps',
@@ -308,6 +308,22 @@
       desc: 'Doběhni alespoň do 10. země',
       reward: 65,
       target: 10,
+      getProgress: function (st) { return st.stats.bestLevel; }
+    },
+    {
+      id: 'continent_hopper',
+      title: 'Průzkumník světa',
+      desc: 'Procestuj 25 různých zemí',
+      reward: 90,
+      target: 25,
+      getProgress: function (st) { return st.stats.bestLevel; }
+    },
+    {
+      id: 'world_master',
+      title: 'Kolem světa!',
+      desc: 'Doraž až do 50. země!',
+      reward: 180,
+      target: 50,
       getProgress: function (st) { return st.stats.bestLevel; }
     }
   ];

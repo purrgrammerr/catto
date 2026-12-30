@@ -10,13 +10,12 @@
     return ((v % m) + m) % m;
   }
 
-  // Deterministic pseudo-random [0..1) from integer seed
+  // Deterministic pseudo-random [0..1) strictly from world-local integer seeds (ZERO screen-space flicker)
   function hash(n) {
     var s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
     return s - Math.floor(s);
   }
 
-  // Crisp pixel rectangle helper
   function pxRect(ctx, x, y, w, h, color) {
     ctx.fillStyle = color;
     ctx.fillRect(Math.floor(x), Math.floor(y), Math.ceil(w), Math.ceil(h));
@@ -46,13 +45,14 @@
     }
   }
 
+  // Gentle smooth stars (no harsh strobing)
   function drawStars(ctx, w, skyH, time, count, colors) {
     for (var i = 0; i < count; i++) {
       var sx = Math.floor(hash(i * 3 + 1) * w);
       var sy = Math.floor(hash(i * 3 + 2) * skyH);
-      var twinkle = Math.sin(time * (1.8 + hash(i * 3 + 3) * 3.2) + i * 1.7);
-      if (twinkle < -0.55) continue;
-      var size = (twinkle > 0.68 && (i % 4 === 0)) ? 4 : 2;
+      var twinkle = Math.sin(time * (0.9 + hash(i * 3 + 3) * 1.4) + i * 1.7);
+      if (twinkle < -0.65) continue;
+      var size = (twinkle > 0.72 && (i % 4 === 0)) ? 3 : 2;
       ctx.fillStyle = colors[i % colors.length];
       ctx.fillRect(sx, sy, size, size);
     }
@@ -61,13 +61,13 @@
   function drawAurora(ctx, w, time) {
     var aurStep = 14;
     for (var ax = 0; ax < w; ax += aurStep) {
-      var wave1 = Math.sin(ax * 0.012 + time * 1.2) * 18;
-      var wave2 = Math.cos(ax * 0.02 - time * 0.8) * 12;
+      var wave1 = Math.sin(ax * 0.012 + time * 1.0) * 18;
+      var wave2 = Math.cos(ax * 0.02 - time * 0.7) * 12;
       var ay = Math.floor((44 + wave1 + wave2) / 4) * 4;
-      var ah = 34 + Math.floor(Math.sin(ax * 0.018 + time * 1.8) * 12);
-      pxRect(ctx, ax, ay, aurStep, ah, 'rgba(64, 245, 180, 0.20)');
-      pxRect(ctx, ax, ay + 10, aurStep, Math.floor(ah * 0.55), 'rgba(92, 225, 255, 0.20)');
-      pxRect(ctx, ax, ay - 6, aurStep, 8, 'rgba(179, 102, 255, 0.14)');
+      var ah = 34 + Math.floor(Math.sin(ax * 0.018 + time * 1.4) * 10);
+      pxRect(ctx, ax, ay, aurStep, ah, 'rgba(64, 245, 180, 0.19)');
+      pxRect(ctx, ax, ay + 10, aurStep, Math.floor(ah * 0.55), 'rgba(92, 225, 255, 0.19)');
+      pxRect(ctx, ax, ay - 6, aurStep, 8, 'rgba(179, 102, 255, 0.13)');
     }
   }
 
@@ -97,11 +97,9 @@
     g.rect(x, y, w, h);
     g.clip();
 
-    // Royal blue field
     g.fillStyle = '#012169';
     g.fillRect(x, y, w, h);
 
-    // White diagonal saltires
     g.strokeStyle = '#ffffff';
     g.lineWidth = Math.max(2, h * 0.20);
     g.beginPath();
@@ -109,7 +107,6 @@
     g.moveTo(x + w, y); g.lineTo(x, y + h);
     g.stroke();
 
-    // Red diagonal saltires
     g.strokeStyle = '#c8102e';
     g.lineWidth = Math.max(1, h * 0.09);
     g.beginPath();
@@ -117,14 +114,12 @@
     g.moveTo(x + w, y); g.lineTo(x, y + h);
     g.stroke();
 
-    // White-fimbriated central cross
     var cw = Math.max(3, Math.round(h * 0.30));
     var rw = Math.max(2, Math.round(h * 0.18));
     g.fillStyle = '#ffffff';
     g.fillRect(x + Math.round((w - cw) / 2), y, cw, h);
     g.fillRect(x, y + Math.round((h - cw) / 2), w, cw);
 
-    // Red St George's cross
     g.fillStyle = '#c8102e';
     g.fillRect(x + Math.round((w - rw) / 2), y, rw, h);
     g.fillRect(x, y + Math.round((h - rw) / 2), w, rw);
@@ -144,24 +139,19 @@
 
     var i;
     if (code === 'CZ') {
-      // Top white, bottom red, blue hoist triangle reaching w/2
       g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, 16);
       g.fillStyle = '#d7141a'; g.fillRect(0, 16, W, 16);
       g.fillStyle = '#11457e';
       g.beginPath(); g.moveTo(0, 0); g.lineTo(24, 16); g.lineTo(0, 32); g.closePath(); g.fill();
     } else if (code === 'SK') {
-      // White / Blue / Red horizontal + coat of arms left of center
       g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, 11);
       g.fillStyle = '#0b4ea2'; g.fillRect(0, 11, W, 10);
       g.fillStyle = '#ee1c25'; g.fillRect(0, 21, W, 11);
-      // Shield left-center
       g.fillStyle = '#ffffff'; g.fillRect(10, 9, 10, 13);
       g.fillStyle = '#ee1c25'; g.fillRect(11, 10, 8, 11);
       g.fillStyle = '#0b4ea2'; g.fillRect(11, 17, 8, 4);
       g.fillStyle = '#ffffff';
-      g.fillRect(14, 11, 2, 7);
-      g.fillRect(12, 12, 6, 1);
-      g.fillRect(12, 14, 6, 1);
+      g.fillRect(14, 11, 2, 7); g.fillRect(12, 12, 6, 1); g.fillRect(12, 14, 6, 1);
     } else if (code === 'IT') {
       g.fillStyle = '#009246'; g.fillRect(0, 0, 16, H);
       g.fillStyle = '#ffffff'; g.fillRect(16, 0, 16, H);
@@ -171,11 +161,9 @@
       g.fillStyle = '#ffffff'; g.fillRect(16, 0, 16, H);
       g.fillStyle = '#ed2939'; g.fillRect(32, 0, 16, H);
     } else if (code === 'CH') {
-      // Red field with centered white Greek cross NOT touching edges
       g.fillStyle = '#d52b1e'; g.fillRect(0, 0, W, H);
       g.fillStyle = '#ffffff';
-      g.fillRect(21, 6, 6, 20);
-      g.fillRect(14, 13, 20, 6);
+      g.fillRect(21, 6, 6, 20); g.fillRect(14, 13, 20, 6);
     } else if (code === 'AT') {
       g.fillStyle = '#ed2939'; g.fillRect(0, 0, W, 11);
       g.fillStyle = '#ffffff'; g.fillRect(0, 11, W, 10);
@@ -188,13 +176,9 @@
       g.fillStyle = '#ce1126'; g.fillRect(0, 0, W, 11);
       g.fillStyle = '#ffffff'; g.fillRect(0, 11, W, 10);
       g.fillStyle = '#000000'; g.fillRect(0, 21, W, 11);
-      // Tiny gold Eagle of Saladin center
       g.fillStyle = '#c09300';
-      g.fillRect(22, 13, 4, 6);
-      g.fillRect(20, 14, 8, 3);
-      g.fillRect(23, 12, 2, 1);
+      g.fillRect(22, 13, 4, 6); g.fillRect(20, 14, 8, 3); g.fillRect(23, 12, 2, 1);
     } else if (code === 'GR') {
-      // 9 blue/white stripes + blue top-left canton with white cross
       for (i = 0; i < 9; i++) {
         g.fillStyle = (i % 2 === 0) ? '#0d5eaf' : '#ffffff';
         var y0 = Math.round(i * H / 9);
@@ -204,8 +188,7 @@
       var ch = Math.round(5 * H / 9);
       g.fillStyle = '#0d5eaf'; g.fillRect(0, 0, 18, ch);
       g.fillStyle = '#ffffff';
-      g.fillRect(7, 0, 4, ch);
-      g.fillRect(0, Math.round(ch / 2) - 2, 18, 4);
+      g.fillRect(7, 0, 4, ch); g.fillRect(0, Math.round(ch / 2) - 2, 18, 4);
     } else if (code === 'DE') {
       g.fillStyle = '#000000'; g.fillRect(0, 0, W, 11);
       g.fillStyle = '#dd0000'; g.fillRect(0, 11, W, 10);
@@ -217,17 +200,14 @@
       g.fillStyle = '#ffffff'; g.fillRect(0, 11, W, 10);
       g.fillStyle = '#21468b'; g.fillRect(0, 21, W, 11);
     } else if (code === 'ES') {
-      // Red / Yellow(2x) / Red + crest left-center
       g.fillStyle = '#aa151b'; g.fillRect(0, 0, W, 8);
       g.fillStyle = '#f1bf00'; g.fillRect(0, 8, W, 16);
       g.fillStyle = '#aa151b'; g.fillRect(0, 24, W, 8);
-      // Small Spanish crest left-center
       g.fillStyle = '#aa151b'; g.fillRect(12, 12, 6, 8);
       g.fillStyle = '#f1bf00'; g.fillRect(13, 10, 4, 2);
       g.fillStyle = '#ffffff'; g.fillRect(10, 13, 1, 6); g.fillRect(19, 13, 1, 6);
       g.fillStyle = '#0039a6'; g.fillRect(14, 15, 2, 2);
     } else if (code === 'NO') {
-      // Red field with white-bordered dark-blue Nordic cross offset left
       g.fillStyle = '#ba0c2f'; g.fillRect(0, 0, W, H);
       g.fillStyle = '#ffffff'; g.fillRect(13, 0, 8, H); g.fillRect(0, 12, W, 8);
       g.fillStyle = '#00205b'; g.fillRect(15, 0, 4, H); g.fillRect(0, 14, W, 4);
@@ -242,7 +222,6 @@
       g.fillStyle = '#ffffff'; g.fillRect(13, 0, 8, H); g.fillRect(0, 12, W, 8);
       g.fillStyle = '#dc1e35'; g.fillRect(15, 0, 4, H); g.fillRect(0, 14, W, 4);
     } else if (code === 'US') {
-      // 13 red/white stripes + blue canton top-left with white stars
       for (i = 0; i < 13; i++) {
         g.fillStyle = (i % 2 === 0) ? '#b22234' : '#ffffff';
         var sy0 = Math.round(i * H / 13);
@@ -258,22 +237,16 @@
         }
       }
     } else if (code === 'CA') {
-      // Red / White(2x) / Red vertical + red maple leaf center
       g.fillStyle = '#ff0000'; g.fillRect(0, 0, 12, H);
       g.fillStyle = '#ffffff'; g.fillRect(12, 0, 24, H);
       g.fillStyle = '#ff0000'; g.fillRect(36, 0, 12, H);
-      // Crisp pixel maple leaf
       g.fillStyle = '#ff0000';
-      g.fillRect(23, 6, 2, 16);
-      g.fillRect(21, 9, 6, 9);
-      g.fillRect(17, 12, 14, 5);
-      g.fillRect(19, 10, 10, 8);
-      g.fillRect(23, 22, 2, 4);
+      g.fillRect(23, 6, 2, 16); g.fillRect(21, 9, 6, 9);
+      g.fillRect(17, 12, 14, 5); g.fillRect(19, 10, 10, 8); g.fillRect(23, 22, 2, 4);
     } else if (code === 'MX') {
       g.fillStyle = '#006847'; g.fillRect(0, 0, 16, H);
       g.fillStyle = '#ffffff'; g.fillRect(16, 0, 16, H);
       g.fillStyle = '#ce1126'; g.fillRect(32, 0, 16, H);
-      // Small brown/gold coat of arms center
       g.fillStyle = '#7a4b24'; g.fillRect(21, 12, 6, 6);
       g.fillStyle = '#2d8a4e'; g.fillRect(20, 18, 8, 2);
       g.fillStyle = '#d4af37'; g.fillRect(23, 14, 2, 2);
@@ -283,8 +256,7 @@
       g.beginPath(); g.moveTo(24, 3); g.lineTo(43, 16); g.lineTo(24, 29); g.lineTo(5, 16); g.closePath(); g.fill();
       g.fillStyle = '#002776';
       g.beginPath(); g.arc(24, 16, 7, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#ffffff';
-      g.fillRect(18, 15, 12, 2);
+      g.fillStyle = '#ffffff'; g.fillRect(18, 15, 12, 2);
     } else if (code === 'PE') {
       g.fillStyle = '#d91023'; g.fillRect(0, 0, 16, H);
       g.fillStyle = '#ffffff'; g.fillRect(16, 0, 16, H);
@@ -298,12 +270,8 @@
       drawMiniStar(g, 16, 15, 1.5, '#ffde00');
     } else if (code === 'KR') {
       g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
-      // Taegeuk (red top, blue bottom)
-      g.fillStyle = '#cd2e3a';
-      g.beginPath(); g.arc(24, 16, 7, Math.PI, 0); g.fill();
-      g.fillStyle = '#0047a0';
-      g.beginPath(); g.arc(24, 16, 7, 0, Math.PI); g.fill();
-      // 4 black corner trigrams
+      g.fillStyle = '#cd2e3a'; g.beginPath(); g.arc(24, 16, 7, Math.PI, 0); g.fill();
+      g.fillStyle = '#0047a0'; g.beginPath(); g.arc(24, 16, 7, 0, Math.PI); g.fill();
       g.fillStyle = '#000000';
       g.fillRect(7, 5, 6, 1); g.fillRect(7, 7, 6, 1); g.fillRect(7, 9, 6, 1);
       g.fillRect(35, 5, 6, 1); g.fillRect(35, 7, 2, 1); g.fillRect(39, 7, 2, 1); g.fillRect(35, 9, 6, 1);
@@ -313,16 +281,13 @@
       g.fillStyle = '#ff9933'; g.fillRect(0, 0, W, 11);
       g.fillStyle = '#ffffff'; g.fillRect(0, 11, W, 10);
       g.fillStyle = '#138808'; g.fillRect(0, 21, W, 11);
-      // Dark-blue Ashoka Chakra wheel center
       g.strokeStyle = '#000080'; g.lineWidth = 1.4;
       g.beginPath(); g.arc(24, 16, 3.8, 0, Math.PI * 2); g.stroke();
       g.fillStyle = '#000080'; g.fillRect(23, 15, 2, 2);
     } else if (code === 'TR') {
       g.fillStyle = '#e30a17'; g.fillRect(0, 0, W, H);
-      g.fillStyle = '#ffffff';
-      g.beginPath(); g.arc(19, 16, 8, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#e30a17';
-      g.beginPath(); g.arc(21.5, 16, 6.4, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(19, 16, 8, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#e30a17'; g.beginPath(); g.arc(21.5, 16, 6.4, 0, Math.PI * 2); g.fill();
       drawMiniStar(g, 30, 16, 3.2, '#ffffff');
     } else if (code === 'MA') {
       g.fillStyle = '#c1272d'; g.fillRect(0, 0, W, H);
@@ -330,7 +295,6 @@
     } else if (code === 'AU') {
       g.fillStyle = '#00008b'; g.fillRect(0, 0, W, H);
       drawUnionJack(g, 0, 0, 24, 16);
-      // Commonwealth star + Southern Cross white stars
       drawMiniStar(g, 12, 24, 3.2, '#ffffff');
       drawMiniStar(g, 36, 7, 2.0, '#ffffff');
       drawMiniStar(g, 31, 14, 2.0, '#ffffff');
@@ -340,7 +304,6 @@
     } else if (code === 'NZ') {
       g.fillStyle = '#00247d'; g.fillRect(0, 0, W, H);
       drawUnionJack(g, 0, 0, 24, 16);
-      // 4 red stars with white borders
       var nzStars = [[36, 7], [31, 14], [41, 13], [36, 24]];
       for (i = 0; i < nzStars.length; i++) {
         drawMiniStar(g, nzStars[i][0], nzStars[i][1], 2.7, '#ffffff');
@@ -349,17 +312,154 @@
     } else if (code === 'PL') {
       g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, 16);
       g.fillStyle = '#dc143c'; g.fillRect(0, 16, W, 16);
+    } else if (code === 'PT') {
+      // Green (2/5) / Red (3/5) vertical with yellow armillary sphere & shield at seam
+      g.fillStyle = '#006600'; g.fillRect(0, 0, 19, H);
+      g.fillStyle = '#ff0000'; g.fillRect(19, 0, 29, H);
+      g.fillStyle = '#ffcc00'; g.beginPath(); g.arc(19, 16, 6, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ff0000'; g.fillRect(16, 13, 6, 6);
+      g.fillStyle = '#ffffff'; g.fillRect(17, 14, 4, 4);
+      g.fillStyle = '#003399'; g.fillRect(18, 15, 2, 2);
+    } else if (code === 'IE') {
+      g.fillStyle = '#169b62'; g.fillRect(0, 0, 16, H);
+      g.fillStyle = '#ffffff'; g.fillRect(16, 0, 16, H);
+      g.fillStyle = '#ff883e'; g.fillRect(32, 0, 16, H);
+    } else if (code === 'BE') {
+      g.fillStyle = '#000000'; g.fillRect(0, 0, 16, H);
+      g.fillStyle = '#fae042'; g.fillRect(16, 0, 16, H);
+      g.fillStyle = '#ed2939'; g.fillRect(32, 0, 16, H);
+    } else if (code === 'DK') {
+      g.fillStyle = '#c60c30'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#ffffff'; g.fillRect(14, 0, 6, H); g.fillRect(0, 13, W, 6);
+    } else if (code === 'HR') {
+      g.fillStyle = '#ff0000'; g.fillRect(0, 0, W, 11);
+      g.fillStyle = '#ffffff'; g.fillRect(0, 11, W, 10);
+      g.fillStyle = '#171796'; g.fillRect(0, 21, W, 11);
+      // Checkered shield center + crown
+      g.fillStyle = '#171796'; g.fillRect(20, 8, 8, 3);
+      for (var cr = 0; cr < 4; cr++) {
+        for (var cc = 0; cc < 4; cc++) {
+          g.fillStyle = ((cr + cc) % 2 === 0) ? '#ff0000' : '#ffffff';
+          g.fillRect(20 + cc * 2, 11 + cr * 2, 2, 2);
+        }
+      }
+    } else if (code === 'HU') {
+      g.fillStyle = '#cd2a3e'; g.fillRect(0, 0, W, 11);
+      g.fillStyle = '#ffffff'; g.fillRect(0, 11, W, 10);
+      g.fillStyle = '#436f4d'; g.fillRect(0, 21, W, 11);
+    } else if (code === 'RO') {
+      g.fillStyle = '#002b7f'; g.fillRect(0, 0, 16, H);
+      g.fillStyle = '#fcd116'; g.fillRect(16, 0, 16, H);
+      g.fillStyle = '#ce1126'; g.fillRect(32, 0, 16, H);
+    } else if (code === 'UA') {
+      g.fillStyle = '#0057b7'; g.fillRect(0, 0, W, 16);
+      g.fillStyle = '#ffd700'; g.fillRect(0, 16, W, 16);
+    } else if (code === 'BG') {
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, 11);
+      g.fillStyle = '#00966e'; g.fillRect(0, 11, W, 10);
+      g.fillStyle = '#d62612'; g.fillRect(0, 21, W, 11);
+    } else if (code === 'TH') {
+      g.fillStyle = '#a51931'; g.fillRect(0, 0, W, 5);
+      g.fillStyle = '#f4f5f8'; g.fillRect(0, 5, W, 5);
+      g.fillStyle = '#2d2a4a'; g.fillRect(0, 10, W, 12);
+      g.fillStyle = '#f4f5f8'; g.fillRect(0, 22, W, 5);
+      g.fillStyle = '#a51931'; g.fillRect(0, 27, W, 5);
+    } else if (code === 'VN') {
+      g.fillStyle = '#da251d'; g.fillRect(0, 0, W, H);
+      drawMiniStar(g, 24, 16, 7.5, '#ffff00');
+    } else if (code === 'ID') {
+      g.fillStyle = '#ce1126'; g.fillRect(0, 0, W, 16);
+      g.fillStyle = '#ffffff'; g.fillRect(0, 16, W, 16);
+    } else if (code === 'PH') {
+      g.fillStyle = '#0038a8'; g.fillRect(0, 0, W, 16);
+      g.fillStyle = '#ce1126'; g.fillRect(0, 16, W, 16);
+      g.fillStyle = '#ffffff';
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(22, 16); g.lineTo(0, 32); g.closePath(); g.fill();
+      g.fillStyle = '#fcd116';
+      g.beginPath(); g.arc(8, 16, 3.6, 0, Math.PI * 2); g.fill();
+      g.fillRect(2, 4, 2, 2); g.fillRect(2, 26, 2, 2); g.fillRect(16, 15, 2, 2);
+    } else if (code === 'NP') {
+      // Crimson field with deep blue border & white crescent moon + sun emblem
+      g.fillStyle = '#003893'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#dc143c'; g.fillRect(3, 3, W - 6, H - 6);
+      // Upper crescent moon
+      g.fillStyle = '#ffffff';
+      g.beginPath(); g.arc(16, 11, 4.2, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#dc143c';
+      g.beginPath(); g.arc(16, 9.2, 3.6, 0, Math.PI * 2); g.fill();
+      // Lower 8-point sun
+      drawMiniStar(g, 16, 22, 4.5, '#ffffff');
+    } else if (code === 'KE') {
+      g.fillStyle = '#000000'; g.fillRect(0, 0, W, 9);
+      g.fillStyle = '#ffffff'; g.fillRect(0, 9, W, 2);
+      g.fillStyle = '#bb0000'; g.fillRect(0, 11, W, 10);
+      g.fillStyle = '#ffffff'; g.fillRect(0, 21, W, 2);
+      g.fillStyle = '#006600'; g.fillRect(0, 23, W, 9);
+      // Maasai shield & spears center
+      g.strokeStyle = '#ffffff'; g.lineWidth = 1.4;
+      g.beginPath(); g.moveTo(19, 8); g.lineTo(29, 24); g.moveTo(29, 8); g.lineTo(19, 24); g.stroke();
+      g.fillStyle = '#bb0000'; g.fillRect(21, 9, 6, 14);
+      g.fillStyle = '#000000'; g.fillRect(22, 11, 4, 10);
+      g.fillStyle = '#ffffff'; g.fillRect(23, 14, 2, 4);
+    } else if (code === 'ZA') {
+      g.fillStyle = '#e03c31'; g.fillRect(0, 0, W, 16);
+      g.fillStyle = '#001489'; g.fillRect(0, 16, W, 16);
+      // White fimbriation Y
+      g.fillStyle = '#ffffff';
+      g.fillRect(16, 11, W - 16, 10);
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(8, 0); g.lineTo(24, 16); g.lineTo(8, 32); g.lineTo(0, 32); g.closePath(); g.fill();
+      // Green Y
+      g.fillStyle = '#007749';
+      g.fillRect(16, 13, W - 16, 6);
+      g.beginPath(); g.moveTo(0, 2); g.lineTo(5, 2); g.lineTo(20, 16); g.lineTo(5, 30); g.lineTo(0, 30); g.closePath(); g.fill();
+      // Yellow fimbriation + black hoist triangle
+      g.fillStyle = '#ffb81c';
+      g.beginPath(); g.moveTo(0, 5); g.lineTo(13, 16); g.lineTo(0, 27); g.closePath(); g.fill();
+      g.fillStyle = '#000000';
+      g.beginPath(); g.moveTo(0, 8); g.lineTo(10, 16); g.lineTo(0, 24); g.closePath(); g.fill();
+    } else if (code === 'AR') {
+      g.fillStyle = '#74acdf'; g.fillRect(0, 0, W, 11);
+      g.fillStyle = '#ffffff'; g.fillRect(0, 11, W, 10);
+      g.fillStyle = '#74acdf'; g.fillRect(0, 21, W, 11);
+      g.fillStyle = '#f6b40e'; g.beginPath(); g.arc(24, 16, 3.6, 0, Math.PI * 2); g.fill();
+    } else if (code === 'CL') {
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, 16);
+      g.fillStyle = '#d52b1e'; g.fillRect(0, 16, W, 16);
+      g.fillStyle = '#0039a6'; g.fillRect(0, 0, 16, 16);
+      drawMiniStar(g, 8, 8, 4.2, '#ffffff');
+    } else if (code === 'CO') {
+      g.fillStyle = '#fcd116'; g.fillRect(0, 0, W, 16);
+      g.fillStyle = '#003893'; g.fillRect(0, 16, W, 8);
+      g.fillStyle = '#ce1126'; g.fillRect(0, 24, W, 8);
+    } else if (code === 'CU') {
+      for (i = 0; i < 5; i++) {
+        g.fillStyle = (i % 2 === 0) ? '#002a8f' : '#ffffff';
+        var cy0 = Math.round(i * H / 5);
+        var cy1 = Math.round((i + 1) * H / 5);
+        g.fillRect(0, cy0, W, cy1 - cy0);
+      }
+      g.fillStyle = '#cf142b';
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(22, 16); g.lineTo(0, 32); g.closePath(); g.fill();
+      drawMiniStar(g, 8, 16, 4.2, '#ffffff');
     } else {
       g.fillStyle = '#56c2ff'; g.fillRect(0, 0, W, H);
     }
 
-    // Subtle 1px dark border along outer edge so white stripes remain crisp against bright skies
     g.strokeStyle = 'rgba(20, 24, 40, 0.35)';
     g.lineWidth = 1;
     g.strokeRect(0.5, 0.5, W - 1, H - 1);
 
     flagCache[code] = c;
     return c;
+  }
+
+  function drawStaticFlag(ctx, x, y, w, h, code) {
+    if (!code || code === 'SPACE') return;
+    var flagCanvas = buildFlagCanvas(code);
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(flagCanvas, Math.floor(x), Math.floor(y), Math.round(w), Math.round(h));
+    ctx.restore();
   }
 
   function drawWavingFlag(ctx, x, y, w, h, code, time) {
@@ -373,13 +473,11 @@
     ctx.save();
     ctx.imageSmoothingEnabled = false;
 
-    // Flagpole with base collar & gold finial knob
     pxRect(ctx, poleX - 2, poleTop, 4, poleH, '#576078');
     pxRect(ctx, poleX - 1, poleTop, 2, poleH, '#cfd8eb');
     pxRect(ctx, poleX - 3, poleTop - 4, 6, 5, '#ffd22b');
     pxRect(ctx, poleX - 5, poleTop + poleH - 6, 10, 6, '#39415e');
 
-    // Horizontal waving slices (pinned at hoist col=0, waving gently toward fly edge)
     var cols = 16;
     var srcColW = flagCanvas.width / cols;
     var dstColW = w / cols;
@@ -393,7 +491,6 @@
         Math.floor(col * srcColW), 0, Math.ceil(srcColW), flagCanvas.height,
         dx, poleTop + 2 + dy, dw, Math.round(h)
       );
-      // Subtle cloth shading on wave crest/trough
       var crest = Math.cos(t * 4 + col * 0.28) * waveFactor;
       if (crest > 0.35) {
         ctx.fillStyle = 'rgba(255,255,255,0.12)';
@@ -403,11 +500,9 @@
         ctx.fillRect(dx, poleTop + 2 + dy, dw, Math.round(h));
       }
     }
-
     ctx.restore();
   }
 
-  // Plant waving national flags at calm mid-ground intervals
   function drawCountryFlags(ctx, w, groundY, scrollX, code, time) {
     if (!code || code === 'SPACE') return;
     var period = 430;
@@ -421,7 +516,7 @@
   }
 
   // =========================================================================
-  // REUSABLE LANDMARK & SCENERY RENDERERS
+  // REUSABLE LANDMARK & SCENERY RENDERERS (ZERO SCREEN-SPACE FLICKER!)
   // =========================================================================
   function drawSky(ctx, w, groundY, stops, sunMode, time) {
     var grad = ctx.createLinearGradient(0, 0, 0, groundY);
@@ -453,7 +548,6 @@
       }
     }
 
-    // Calm clouds for daytime/sunset skies
     if (sunMode === 'sun' || sunMode === 'sunset') {
       var cMain = sunMode === 'sunset' ? '#ffc299' : '#ffffff';
       var cShade = sunMode === 'sunset' ? '#d97b66' : '#d6f0ff';
@@ -485,14 +579,13 @@
   }
 
   function drawLandmark(ctx, w, groundY, scrollX, landmark, time) {
-    var period, start, i, x, h;
+    var period, start, i, x;
 
     if (landmark === 'prague') {
       drawPixelHills(ctx, w, groundY - 46, scrollX, 0.14, 24, 150, 8, '#79c983', '#9be3a0');
       period = 280; start = Math.floor((scrollX * 0.20) / period) - 1;
       for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
         x = Math.floor(i * period - scrollX * 0.20);
-        // Prague Castle spires & red terracotta roofs
         pxRect(ctx, x, groundY - 62, 68, 62, '#e6d5b8');
         pxRect(ctx, x - 4, groundY - 74, 76, 14, '#c94c38');
         pxRect(ctx, x + 12, groundY - 118, 12, 56, '#d9c5a3');
@@ -501,12 +594,26 @@
         pxRect(ctx, x + 44, groundY - 122, 8, 16, '#2b6b59');
       }
       drawPixelHills(ctx, w, groundY - 18, scrollX, 0.30, 14, 115, 8, '#55b559', '#77d96c');
-    } else if (landmark === 'tatras' || landmark === 'tyrol' || landmark === 'matterhorn' || landmark === 'nz') {
-      drawMountainRange(ctx, w, groundY, scrollX, 0.12, 180, '#4a6f94', '#2e4e70', true, landmark === 'matterhorn');
+    } else if (landmark === 'tatras' || landmark === 'tyrol' || landmark === 'matterhorn' || landmark === 'nz' || landmark === 'himalaya' || landmark === 'patagonia' || landmark === 'atacama') {
+      var mBase = landmark === 'atacama' ? '#9e5c42' : (landmark === 'patagonia' ? '#4a5d75' : '#4a6f94');
+      var mShade = landmark === 'atacama' ? '#703d2a' : (landmark === 'patagonia' ? '#2c3a4f' : '#2e4e70');
+      drawMountainRange(ctx, w, groundY, scrollX, 0.12, landmark === 'himalaya' ? 160 : 180, mBase, mShade, true, landmark === 'matterhorn' || landmark === 'patagonia');
       if (landmark === 'nz') {
         drawPixelHills(ctx, w, groundY - 22, scrollX, 0.28, 22, 120, 8, '#3ca34b', '#66cc66');
+      } else if (landmark === 'himalaya') {
+        // Colorful Himalayan prayer flags strung calmly between peaks
+        period = 220; start = Math.floor((scrollX * 0.28) / period) - 1;
+        var pCols = ['#2e86ff', '#ffffff', '#ff4757', '#2ec46b', '#ffd93d'];
+        for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
+          x = Math.floor(i * period - scrollX * 0.28);
+          pxRect(ctx, x, groundY - 58, 4, 58, '#59331d');
+          for (var pf = 0; pf < 5; pf++) {
+            pxRect(ctx, x + 8 + pf * 14, groundY - 52 + Math.abs(pf - 2) * 3, 10, 8, pCols[pf]);
+          }
+        }
+      } else if (landmark === 'atacama') {
+        drawPixelHills(ctx, w, groundY - 16, scrollX, 0.26, 14, 130, 8, '#b5633a', '#d98452');
       } else {
-        // Alpine pines & cozy chalets
         period = 150; start = Math.floor((scrollX * 0.30) / period) - 1;
         for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
           x = Math.floor(i * period - scrollX * 0.30);
@@ -516,7 +623,6 @@
             pxRect(ctx, x + 4, groundY - 48, 22, 12, '#2a7560');
             pxRect(ctx, x + 6, groundY - 48, 18, 4, '#ffffff');
           } else {
-            // Alpine chalet
             pxRect(ctx, x, groundY - 34, 44, 34, '#8c552b');
             pxRect(ctx, x - 6, groundY - 46, 56, 14, '#59331d');
             pxRect(ctx, x - 4, groundY - 48, 52, 4, '#ffffff');
@@ -525,46 +631,48 @@
           }
         }
       }
-    } else if (landmark === 'rome') {
+    } else if (landmark === 'rome' || landmark === 'budapest') {
       drawPixelHills(ctx, w, groundY - 34, scrollX, 0.14, 20, 150, 8, '#8eb86b', '#b2d687');
       period = 320; start = Math.floor((scrollX * 0.22) / period) - 1;
       for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
         x = Math.floor(i * period - scrollX * 0.22);
-        // Colosseum arches
-        pxRect(ctx, x, groundY - 72, 92, 72, '#e6cfa3');
-        pxRect(ctx, x + 56, groundY - 84, 36, 14, '#d9be8c');
-        for (var a = 0; a < 4; a++) {
-          pxRect(ctx, x + 8 + a * 20, groundY - 58, 10, 16, '#8c6f4a');
-          pxRect(ctx, x + 8 + a * 20, groundY - 32, 10, 18, '#755b3b');
+        if (landmark === 'rome') {
+          pxRect(ctx, x, groundY - 72, 92, 72, '#e6cfa3');
+          pxRect(ctx, x + 56, groundY - 84, 36, 14, '#d9be8c');
+          for (var a = 0; a < 4; a++) {
+            pxRect(ctx, x + 8 + a * 20, groundY - 58, 10, 16, '#8c6f4a');
+            pxRect(ctx, x + 8 + a * 20, groundY - 32, 10, 18, '#755b3b');
+          }
+          pxRect(ctx, x + 124, groundY - 56, 10, 56, '#2d6336');
+        } else {
+          // Budapest Parliament Gothic domes
+          pxRect(ctx, x, groundY - 54, 110, 54, '#f0e2c8');
+          pxRect(ctx, x + 38, groundY - 96, 34, 42, '#c94c38');
+          pxRect(ctx, x + 48, groundY - 114, 14, 20, '#a83628');
+          pxRect(ctx, x + 14, groundY - 78, 10, 24, '#d9c5a3');
+          pxRect(ctx, x + 86, groundY - 78, 10, 24, '#d9c5a3');
         }
-        // Cypress tree beside
-        pxRect(ctx, x + 124, groundY - 56, 10, 56, '#2d6336');
-        pxRect(ctx, x + 126, groundY - 64, 6, 10, '#3e7d47');
       }
     } else if (landmark === 'paris') {
       period = 340; start = Math.floor((scrollX * 0.18) / period) - 1;
       for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
         x = Math.floor(i * period - scrollX * 0.18);
-        // Eiffel Tower pixel silhouette
         pxRect(ctx, x + 28, groundY - 156, 6, 48, '#5c4b51');
         pxRect(ctx, x + 22, groundY - 108, 18, 36, '#6e5a61');
         pxRect(ctx, x + 14, groundY - 72, 34, 24, '#5c4b51');
         pxRect(ctx, x + 4, groundY - 48, 16, 48, '#4a3b40');
         pxRect(ctx, x + 42, groundY - 48, 16, 48, '#4a3b40');
         pxRect(ctx, x + 14, groundY - 48, 34, 12, '#6e5a61');
-        // Parisian mansard roofs
         pxRect(ctx, x + 110, groundY - 54, 64, 54, '#d9cbb8');
         pxRect(ctx, x + 106, groundY - 66, 72, 12, '#4f5d75');
       }
     } else if (landmark === 'fuji') {
-      // Iconic symmetrical Mt. Fuji
       var fx = Math.floor(w * 0.62 - posMod(scrollX * 0.05, w + 300) * 0.2);
       for (var fr = 0; fr < 138; fr += 6) {
         var ff = fr / 138;
         var fhw = Math.floor((1 - ff * 0.85) * 145);
         pxRect(ctx, fx - fhw, groundY - 14 - fr, fhw * 2, 6, ff > 0.66 ? '#ffffff' : '#5e6b9c');
       }
-      // Red Torii gates in mid-ground
       period = 280; start = Math.floor((scrollX * 0.26) / period) - 1;
       for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
         x = Math.floor(i * period - scrollX * 0.26);
@@ -574,7 +682,6 @@
         pxRect(ctx, x - 6, groundY - 74, 72, 4, '#241818');
         pxRect(ctx, x + 4, groundY - 52, 52, 6, '#c41e1e');
       }
-      // Subtle falling sakura petals (calm count = 6)
       for (var sk = 0; sk < 6; sk++) {
         var sx = w - posMod(scrollX * 0.4 + time * 26 + sk * 167, w + 30) + 15;
         var sy = posMod(time * 28 + sk * 73, groundY - 10);
@@ -592,7 +699,6 @@
             pxRect(ctx, x, groundY - 34 - pr, phw, 6, '#b56e28');
           }
         } else {
-          // Moroccan horseshoe arches & kasbah tower
           pxRect(ctx, x, groundY - 76, 62, 76, '#d98a4e');
           pxRect(ctx, x + 8, groundY - 96, 20, 22, '#c4743b');
           pxRect(ctx, x + 16, groundY - 46, 28, 46, '#6e3419');
@@ -600,35 +706,44 @@
         }
       }
       drawPixelHills(ctx, w, groundY - 18, scrollX, 0.28, 16, 130, 8, '#d98829', '#f5b84c');
-    } else if (landmark === 'santorini') {
-      // Deep Aegean blue sea horizon
+    } else if (landmark === 'santorini' || landmark === 'dubrovnik' || landmark === 'lisbon') {
       pxRect(ctx, 0, groundY - 44, w, 44, '#1b6ca8');
       pxRect(ctx, 0, groundY - 44, w, 4, '#56b4e8');
       period = 240; start = Math.floor((scrollX * 0.24) / period) - 1;
       for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
         x = Math.floor(i * period - scrollX * 0.24);
-        // Whitewashed Santorini cubes & iconic blue domes
-        pxRect(ctx, x, groundY - 62, 58, 62, '#f5f7fa');
-        pxRect(ctx, x + 10, groundY - 82, 38, 20, '#0d6efd');
-        pxRect(ctx, x + 16, groundY - 88, 26, 8, '#3d8bfd');
-        pxRect(ctx, x + 26, groundY - 94, 6, 8, '#ffffff');
-        pxRect(ctx, x + 14, groundY - 44, 12, 16, '#0d5eaf');
-        pxRect(ctx, x + 36, groundY - 44, 12, 16, '#0d5eaf');
+        if (landmark === 'santorini') {
+          pxRect(ctx, x, groundY - 62, 58, 62, '#f5f7fa');
+          pxRect(ctx, x + 10, groundY - 82, 38, 20, '#0d6efd');
+          pxRect(ctx, x + 16, groundY - 88, 26, 8, '#3d8bfd');
+          pxRect(ctx, x + 14, groundY - 44, 12, 16, '#0d5eaf');
+          pxRect(ctx, x + 36, groundY - 44, 12, 16, '#0d5eaf');
+        } else {
+          // Coastal fortress / terracotta roofs
+          pxRect(ctx, x, groundY - 66, 78, 66, landmark === 'dubrovnik' ? '#ebe4d8' : '#f5d89a');
+          pxRect(ctx, x - 4, groundY - 78, 86, 14, '#c94c30');
+          pxRect(ctx, x + 14, groundY - 46, 12, 16, '#59331d');
+          pxRect(ctx, x + 48, groundY - 46, 12, 16, '#59331d');
+        }
       }
-    } else if (landmark === 'bavaria' || landmark === 'krakow') {
-      drawPixelHills(ctx, w, groundY - 40, scrollX, 0.14, 24, 145, 8, landmark === 'bavaria' ? '#6e384b' : '#79c983', landmark === 'bavaria' ? '#995366' : '#a0e3a5');
+    } else if (landmark === 'bavaria' || landmark === 'krakow' || landmark === 'transylvania' || landmark === 'ireland' || landmark === 'rila') {
+      if (landmark === 'transylvania' || landmark === 'rila') {
+        drawMountainRange(ctx, w, groundY, scrollX, 0.12, 175, '#3b4a66', '#242e42', true, false);
+      } else {
+        drawPixelHills(ctx, w, groundY - 40, scrollX, 0.14, 24, 145, 8, landmark === 'bavaria' ? '#6e384b' : '#43a355', landmark === 'bavaria' ? '#995366' : '#6bd479');
+      }
       period = 300; start = Math.floor((scrollX * 0.22) / period) - 1;
       for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
         x = Math.floor(i * period - scrollX * 0.22);
-        // Fairy-tale castle / medieval Krakow towers
-        pxRect(ctx, x + 10, groundY - 72, 64, 72, landmark === 'bavaria' ? '#f0ebe1' : '#c96b4b');
-        pxRect(ctx, x, groundY - 114, 18, 114, landmark === 'bavaria' ? '#e8e0d0' : '#b3593d');
-        pxRect(ctx, x + 2, groundY - 134, 14, 22, '#284b8c');
-        pxRect(ctx, x + 64, groundY - 102, 18, 102, landmark === 'bavaria' ? '#e8e0d0' : '#b3593d');
-        pxRect(ctx, x + 66, groundY - 120, 14, 20, '#284b8c');
+        var wallCol = landmark === 'transylvania' ? '#c9c2b8' : (landmark === 'ireland' ? '#8c949e' : (landmark === 'bavaria' ? '#f0ebe1' : '#c96b4b'));
+        var roofCol = landmark === 'transylvania' ? '#7a1c28' : '#284b8c';
+        pxRect(ctx, x + 10, groundY - 72, 64, 72, wallCol);
+        pxRect(ctx, x, groundY - 114, 18, 114, wallCol);
+        pxRect(ctx, x + 2, groundY - 134, 14, 22, roofCol);
+        pxRect(ctx, x + 64, groundY - 102, 18, 102, wallCol);
+        pxRect(ctx, x + 66, groundY - 120, 14, 20, roofCol);
       }
     } else if (landmark === 'london' || landmark === 'nyc' || landmark === 'seoul') {
-      // City skyline
       var bw = 68;
       start = Math.floor((scrollX * 0.24) / bw) - 1;
       for (i = start; i < start + Math.ceil(w / bw) + 3; i++) {
@@ -636,70 +751,73 @@
         var bh = 68 + Math.floor(hash(i * 19 + 3) * 95);
         pxRect(ctx, x, groundY - bh, bw - 8, bh, '#1a2347');
         pxRect(ctx, x, groundY - bh, bw - 8, 4, '#364882');
-        // Iconic landmark tower every 4th building
         if (Math.abs(i) % 4 === 0) {
           if (landmark === 'london') {
-            // Big Ben clocktower
             pxRect(ctx, x + 14, groundY - 144, 26, 144, '#c7a46b');
             pxRect(ctx, x + 18, groundY - 166, 18, 22, '#3d4c66');
             pxRect(ctx, x + 20, groundY - 132, 14, 14, '#fff7cc');
           } else if (landmark === 'nyc') {
-            // Statue of Liberty silhouette
             pxRect(ctx, x + 18, groundY - 120, 18, 120, '#48a894');
             pxRect(ctx, x + 22, groundY - 142, 6, 24, '#5ec2ac');
             pxRect(ctx, x + 22, groundY - 148, 6, 6, '#ffe066');
           } else {
-            // N Seoul Tower
             pxRect(ctx, x + 24, groundY - 148, 8, 148, '#cfd8eb');
             pxRect(ctx, x + 14, groundY - 132, 28, 16, '#ff6b8a');
             pxRect(ctx, x + 26, groundY - 168, 4, 20, '#7af7ff');
           }
         } else {
-          // Steady windows
+          // ZERO-FLICKER: strictly seeded by world-local (i, rowIdx, colIdx)
+          var rowIdx = 0;
           for (var wy = groundY - bh + 12; wy < groundY - 14; wy += 16) {
+            var colIdx = 0;
             for (var wx = x + 8; wx < x + bw - 16; wx += 14) {
-              if (hash(i * 97 + wy + wx) > 0.5) {
+              if (hash(i * 97 + rowIdx * 17 + colIdx * 31) > 0.5) {
                 pxRect(ctx, wx, wy, 6, 6, '#e6cf73');
               }
+              colIdx++;
             }
+            rowIdx++;
           }
         }
       }
-    } else if (landmark === 'holland') {
+    } else if (landmark === 'holland' || landmark === 'copenhagen' || landmark === 'bruges') {
       drawPixelHills(ctx, w, groundY - 20, scrollX, 0.22, 12, 140, 8, '#4eb849', '#77d96c');
-      // Tulip rows & Dutch windmills
-      period = 260; start = Math.floor((scrollX * 0.26) / period) - 1;
+      period = 240; start = Math.floor((scrollX * 0.26) / period) - 1;
+      var houseCols = ['#e86452', '#f2c14e', '#4fa8d9', '#f5e6cc'];
       for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
         x = Math.floor(i * period - scrollX * 0.26);
-        pxRect(ctx, x + 16, groundY - 82, 26, 82, '#8c4a2b');
-        pxRect(ctx, x + 12, groundY - 94, 34, 14, '#592e1a');
-        // Rotating-feel windmill sails
-        var spin = Math.floor(time * 2) % 2;
-        var cx = x + 29, cy = groundY - 82;
-        if (spin === 0) {
-          pxRect(ctx, cx - 28, cy - 2, 56, 4, '#f5efe6');
-          pxRect(ctx, cx - 2, cy - 28, 4, 56, '#f5efe6');
+        if (landmark === 'holland') {
+          pxRect(ctx, x + 16, groundY - 82, 26, 82, '#8c4a2b');
+          pxRect(ctx, x + 12, groundY - 94, 34, 14, '#592e1a');
+          var cx = x + 29, cy = groundY - 82;
+          pxRect(ctx, cx - 26, cy - 2, 52, 4, '#f5efe6');
+          pxRect(ctx, cx - 2, cy - 26, 4, 52, '#f5efe6');
+          var tCols = ['#ff3b5c', '#ffd93d', '#ff77aa', '#ff8c2b'];
+          for (var tl = 0; tl < 5; tl++) {
+            pxRect(ctx, x + 76 + tl * 14, groundY - 10, 8, 6, tCols[(Math.abs(i) + tl) % tCols.length]);
+          }
         } else {
-          pxRect(ctx, cx - 22, cy - 22, 8, 8, '#f5efe6');
-          pxRect(ctx, cx + 14, cy + 14, 8, 8, '#f5efe6');
-          pxRect(ctx, cx + 14, cy - 22, 8, 8, '#f5efe6');
-          pxRect(ctx, cx - 22, cy + 14, 8, 8, '#f5efe6');
-        }
-        // Colorful tulip strips
-        var tCols = ['#ff3b5c', '#ffd93d', '#ff77aa', '#ff8c2b'];
-        for (var tl = 0; tl < 5; tl++) {
-          pxRect(ctx, x + 76 + tl * 14, groundY - 10, 8, 6, tCols[(Math.abs(i) + tl) % tCols.length]);
+          // Colorful stepped Flemish / Nyhavn harbor townhouses
+          for (var hIdx = 0; hIdx < 3; hIdx++) {
+            var hx = x + hIdx * 32;
+            var hCol = houseCols[(Math.abs(i) + hIdx) % houseCols.length];
+            pxRect(ctx, hx, groundY - 64, 30, 64, hCol);
+            pxRect(ctx, hx + 4, groundY - 76, 22, 12, hCol);
+            pxRect(ctx, hx + 10, groundY - 84, 10, 8, hCol);
+            pxRect(ctx, hx + 6, groundY - 52, 6, 10, '#2b3247');
+            pxRect(ctx, hx + 18, groundY - 52, 6, 10, '#2b3247');
+          }
         }
       }
-    } else if (landmark === 'spain') {
-      drawPixelHills(ctx, w, groundY - 30, scrollX, 0.16, 18, 150, 8, '#d98c4a', '#f2b872');
+    } else if (landmark === 'spain' || landmark === 'havana') {
+      drawPixelHills(ctx, w, groundY - 30, scrollX, 0.16, 18, 150, 8, landmark === 'havana' ? '#38a86b' : '#d98c4a', landmark === 'havana' ? '#66d692' : '#f2b872');
       period = 280; start = Math.floor((scrollX * 0.24) / period) - 1;
       for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
         x = Math.floor(i * period - scrollX * 0.24);
-        pxRect(ctx, x, groundY - 64, 84, 64, '#f5dfc0');
-        pxRect(ctx, x - 4, groundY - 74, 92, 12, '#c94c2e');
+        pxRect(ctx, x, groundY - 64, 84, 64, landmark === 'havana' ? '#ffd1dc' : '#f5dfc0');
+        pxRect(ctx, x - 4, groundY - 74, 92, 12, landmark === 'havana' ? '#38b6ff' : '#c94c2e');
         for (var spA = 0; spA < 3; spA++) {
-          pxRect(ctx, x + 8 + spA * 26, groundY - 40, 14, 40, '#8c3b20');
+          pxRect(ctx, x + 8 + spA * 26, groundY - 40, 14, 40, landmark === 'havana' ? '#4a2e38' : '#8c3b20');
         }
       }
     } else if (landmark === 'norway' || landmark === 'sweden' || landmark === 'finland' || landmark === 'iceland') {
@@ -708,7 +826,6 @@
       for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
         x = Math.floor(i * period - scrollX * 0.30);
         if (landmark === 'sweden' && Math.abs(i) % 2 === 0) {
-          // Falun red cottage with white trim
           pxRect(ctx, x, groundY - 36, 46, 36, '#a82323');
           pxRect(ctx, x - 4, groundY - 46, 54, 12, '#2b2d38');
           pxRect(ctx, x - 2, groundY - 48, 50, 4, '#ffffff');
@@ -723,7 +840,6 @@
           pxRect(ctx, x + 6, groundY - 48, 18, 4, '#e6f7ff');
         }
       }
-      // Gentle snow (calm count = 10)
       for (var sf = 0; sf < 10; sf++) {
         var snx = w - posMod(scrollX * 0.35 + time * 24 + sf * 149, w + 20) + 10;
         var sny = posMod(time * 38 + sf * 67, groundY);
@@ -734,7 +850,6 @@
       period = 140; start = Math.floor((scrollX * 0.32) / period) - 1;
       for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
         x = Math.floor(i * period - scrollX * 0.32);
-        // Vivid red Canadian maple trees
         pxRect(ctx, x + 16, groundY - 38, 8, 38, '#4a2518');
         pxRect(ctx, x, groundY - 68, 40, 32, '#c92a2a');
         pxRect(ctx, x + 4, groundY - 76, 32, 20, '#ff4d4d');
@@ -746,27 +861,27 @@
       period = 280; start = Math.floor((scrollX * 0.22) / period) - 1;
       for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
         x = Math.floor(i * period - scrollX * 0.22);
-        // Stepped Mayan pyramid / Andean stone terraces
         for (var st = 0; st < 5; st++) {
           var sw = 96 - st * 16;
           pxRect(ctx, x + st * 8, groundY - 14 - st * 14, sw, 14, st % 2 === 0 ? '#c4b49a' : '#a8967c');
         }
         pxRect(ctx, x + 36, groundY - 94, 24, 14, '#8f7d64');
       }
-    } else if (landmark === 'rio') {
-      drawPixelHills(ctx, w, groundY - 46, scrollX, 0.14, 48, 120, 8, '#287d4f', '#42a86c');
-      drawPixelHills(ctx, w, groundY - 18, scrollX, 0.28, 20, 100, 8, '#1e633e', '#34945c');
-      period = 170; start = Math.floor((scrollX * 0.32) / period) - 1;
+    } else if (landmark === 'rio' || landmark === 'bali' || landmark === 'palawan' || landmark === 'colombia' || landmark === 'halong') {
+      if (landmark === 'halong' || landmark === 'palawan') {
+        pxRect(ctx, 0, groundY - 36, w, 36, '#14858c');
+      }
+      drawPixelHills(ctx, w, groundY - 42, scrollX, 0.14, landmark === 'halong' ? 56 : 42, landmark === 'halong' ? 85 : 125, 8, '#287d4f', '#42a86c');
+      drawPixelHills(ctx, w, groundY - 18, scrollX, 0.28, 18, 105, 8, '#1e633e', '#34945c');
+      period = 180; start = Math.floor((scrollX * 0.32) / period) - 1;
       for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
         x = Math.floor(i * period - scrollX * 0.32);
-        // Palm tree silhouette
         pxRect(ctx, x + 14, groundY - 58, 6, 58, '#5c3c24');
         pxRect(ctx, x - 4, groundY - 64, 42, 8, '#269447');
         pxRect(ctx, x + 2, groundY - 70, 30, 8, '#42b862');
       }
     } else if (landmark === 'china') {
       drawPixelHills(ctx, w, groundY - 42, scrollX, 0.14, 28, 160, 8, '#5e735c', '#7f997c');
-      // Great Wall battlements & watchtowers
       var wallOff = posMod(scrollX * 0.24, 36);
       pxRect(ctx, 0, groundY - 32, w, 32, '#a89f91');
       for (var wx2 = -wallOff; wx2 < w + 36; wx2 += 36) {
@@ -779,23 +894,28 @@
         pxRect(ctx, x - 6, groundY - 84, 56, 10, '#c9382e');
         pxRect(ctx, x + 16, groundY - 52, 12, 16, '#2b2623');
       }
-    } else if (landmark === 'india') {
-      // Iconic white marble Taj Mahal at warm sunset
+    } else if (landmark === 'india' || landmark === 'bangkok') {
       period = 340; start = Math.floor((scrollX * 0.18) / period) - 1;
       for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
         x = Math.floor(i * period - scrollX * 0.18);
-        pxRect(ctx, x + 14, groundY - 56, 86, 56, '#fff5e6');
-        pxRect(ctx, x + 34, groundY - 84, 46, 30, '#ffffff');
-        pxRect(ctx, x + 44, groundY - 96, 26, 14, '#fff5e6');
-        pxRect(ctx, x + 54, groundY - 106, 6, 12, '#ffd24d');
-        pxRect(ctx, x + 44, groundY - 40, 26, 40, '#8c6e5a');
-        // Side minarets
-        pxRect(ctx, x, groundY - 82, 8, 82, '#f2e6d5');
-        pxRect(ctx, x + 106, groundY - 82, 8, 82, '#f2e6d5');
+        if (landmark === 'india') {
+          pxRect(ctx, x + 14, groundY - 56, 86, 56, '#fff5e6');
+          pxRect(ctx, x + 34, groundY - 84, 46, 30, '#ffffff');
+          pxRect(ctx, x + 44, groundY - 96, 26, 14, '#fff5e6');
+          pxRect(ctx, x + 54, groundY - 106, 6, 12, '#ffd24d');
+          pxRect(ctx, x + 44, groundY - 40, 26, 40, '#8c6e5a');
+          pxRect(ctx, x, groundY - 82, 8, 82, '#f2e6d5');
+          pxRect(ctx, x + 106, groundY - 82, 8, 82, '#f2e6d5');
+        } else {
+          // Bangkok golden Thai wat temple spires
+          pxRect(ctx, x + 16, groundY - 52, 76, 52, '#f0d58c');
+          pxRect(ctx, x + 34, groundY - 88, 40, 36, '#ffd23f');
+          pxRect(ctx, x + 44, groundY - 116, 20, 28, '#ffe066');
+          pxRect(ctx, x + 51, groundY - 138, 6, 22, '#fff5b8');
+        }
       }
     } else if (landmark === 'turkey') {
       drawPixelHills(ctx, w, groundY - 26, scrollX, 0.18, 22, 130, 8, '#c98850', '#e6ad75');
-      // Cappadocia hot air balloons drifting calmly in sky
       var bCols = ['#ff4d6d', '#38b6ff', '#ffd166', '#9b5de5'];
       for (var b = 0; b < 4; b++) {
         var bx = w - posMod(scrollX * 0.10 + time * 8 + b * 250, w + 120) + 40;
@@ -805,32 +925,44 @@
         pxRect(ctx, bx + 6, by + 24, 12, 4, '#fff3d8');
         pxRect(ctx, bx + 9, by + 30, 6, 6, '#7d4e2d');
       }
-    } else if (landmark === 'australia') {
-      // Red Uluru rock + white Sydney Opera House sails
+    } else if (landmark === 'australia' || landmark === 'capetown') {
       period = 340; start = Math.floor((scrollX * 0.20) / period) - 1;
       for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
         x = Math.floor(i * period - scrollX * 0.20);
-        if (Math.abs(i) % 2 === 0) {
-          // Uluru flat-topped red rock
+        if (landmark === 'capetown') {
+          // Iconic flat-topped Table Mountain
+          pxRect(ctx, x, groundY - 94, 150, 94, '#5a6b82');
+          pxRect(ctx, x + 16, groundY - 104, 118, 12, '#7d91ab');
+          pxRect(ctx, x + 20, groundY - 108, 110, 6, '#ffffff');
+        } else if (Math.abs(i) % 2 === 0) {
           pxRect(ctx, x, groundY - 52, 110, 52, '#c94c2e');
           pxRect(ctx, x + 12, groundY - 62, 86, 12, '#e06643');
         } else {
-          // Sydney Opera House sails
           for (var s = 0; s < 3; s++) {
-            var sx = x + s * 30;
+            var sx3 = x + s * 30;
             for (var r = 0; r < 42; r += 6) {
-              pxRect(ctx, sx, groundY - 10 - r, Math.max(6, 28 - r * 0.55), 6, '#f5f8ff');
+              pxRect(ctx, sx3, groundY - 10 - r, Math.max(6, 28 - r * 0.55), 6, '#f5f8ff');
             }
           }
           pxRect(ctx, x - 6, groundY - 12, 102, 12, '#c7b8a3');
         }
       }
+    } else if (landmark === 'savanna') {
+      drawPixelHills(ctx, w, groundY - 22, scrollX, 0.16, 18, 160, 8, '#a66224', '#cc8033');
+      // Iconic flat-topped African acacia trees
+      period = 240; start = Math.floor((scrollX * 0.28) / period) - 1;
+      for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
+        x = Math.floor(i * period - scrollX * 0.28);
+        pxRect(ctx, x + 28, groundY - 56, 8, 56, '#381e12');
+        pxRect(ctx, x, groundY - 64, 68, 10, '#2e1a10');
+        pxRect(ctx, x + 10, groundY - 72, 48, 8, '#3d2416');
+      }
+    } else if (landmark === 'ukraine') {
+      drawPixelHills(ctx, w, groundY - 28, scrollX, 0.18, 16, 150, 8, '#e8b923', '#ffd94a');
+      drawPixelHills(ctx, w, groundY - 12, scrollX, 0.30, 10, 110, 8, '#d4a017', '#f5c736');
     }
   }
 
-  // =========================================================================
-  // GROUND RENDERERS (by platformStyle / theme)
-  // =========================================================================
   function drawThemedGround(ctx, w, h, scrollX, theme) {
     var y = h - GROUND_HEIGHT;
     var tile = 32;
@@ -892,7 +1024,6 @@
         pxRect(ctx, xg + 12, y + 24, 8, 4, '#7af7ff');
       }
     } else {
-      // Lush meadow grass & dirt
       pxRect(ctx, 0, y + 16, w, GROUND_HEIGHT - 16, '#8c552b');
       pxRect(ctx, 0, y + 40, w, GROUND_HEIGHT - 40, '#6e401d');
       pxRect(ctx, 0, y, w, 16, '#3eb540');
@@ -905,7 +1036,6 @@
     }
   }
 
-  // Dedicated Cosmic Galaxy Finale renderer (Level 31)
   function drawGalaxyBg(ctx, w, h, scrollX, time) {
     var groundY = h - GROUND_HEIGHT;
     var grad = ctx.createLinearGradient(0, 0, 0, groundY);
@@ -922,7 +1052,7 @@
       pxRect(ctx, nx, ny, nebStep, 34, 'rgba(217, 70, 239, 0.14)');
       pxRect(ctx, nx, ny + 18, nebStep, 26, 'rgba(56, 239, 255, 0.13)');
     }
-    drawStars(ctx, w, groundY - 12, time, 48, ['#ffffff', '#ff99ff', '#7af7ff', '#ffe680']);
+    drawStars(ctx, w, groundY - 12, time, 44, ['#ffffff', '#ff99ff', '#7af7ff', '#ffe680']);
 
     var shootCycle = time % 4.5;
     if (shootCycle < 0.7) {
@@ -953,40 +1083,64 @@
   }
 
   // =========================================================================
-  // 31 WORLD TOUR DEFINITIONS (30 Countries + Cosmic Galaxy Finale)
+  // 50 UNIQUE WORLD COUNTRIES (Levels 1-50) + Level 51 Cosmic Galaxy Finale
   // =========================================================================
   var COUNTRY_SPECS = [
-    { code: 'CZ', name: 'Česko', subtitle: 'Praha a louky', isMountain: false, style: 'meadow', landmark: 'prague', sky: [[0,'#46b8ff'],[0.6,'#92e2ff'],[1,'#dcf7c8']], sun: 'sun', gObs: ['bush','box','fence'], aObs: [], accent: '#4cc938' },
-    { code: 'SK', name: 'Slovensko', subtitle: 'Vysoké Tatry', isMountain: true, style: 'snow', landmark: 'tatras', sky: [[0,'#2b7cd3'],[0.6,'#7dc6f5'],[1,'#e0f4ff']], sun: 'sun', gObs: ['snowdrift','rock','stump'], aObs: ['bird'], accent: '#56c2ff' },
-    { code: 'IT', name: 'Itálie', subtitle: 'Řím a Toskánsko', isMountain: false, style: 'meadow', landmark: 'rome', sky: [[0,'#47a8ff'],[0.55,'#ffd28c'],[1,'#fff0c4']], sun: 'sun', gObs: ['bush','fence','box'], aObs: ['bird'], accent: '#45b864' },
-    { code: 'FR', name: 'Francie', subtitle: 'Paříž', isMountain: false, style: 'city', landmark: 'paris', sky: [[0,'#3b4b8c'],[0.55,'#b86b8a'],[1,'#ffbe8c']], sun: 'sunset', gObs: ['trashcan','hydrant','box'], aObs: ['bird','plane'], accent: '#ff7a99' },
-    { code: 'CH', name: 'Švýcarsko', subtitle: 'Alpy', isMountain: true, style: 'snow', landmark: 'matterhorn', sky: [[0,'#2374d1'],[0.6,'#80d0ff'],[1,'#eef9ff']], sun: 'sun', gObs: ['snowdrift','icicle','rock'], aObs: ['bird'], accent: '#ff4d5a' },
-    { code: 'AT', name: 'Rakousko', subtitle: 'Tyrolsko', isMountain: true, style: 'snow', landmark: 'tyrol', sky: [[0,'#2f6db8'],[0.6,'#8ecae6'],[1,'#e6f7ff']], sun: 'sun', gObs: ['snowdrift','stump','rock'], aObs: ['bird','plane'], accent: '#ff6b6b' },
-    { code: 'JP', name: 'Japonsko', subtitle: 'Kjóto a Fudži', isMountain: true, style: 'autumn', landmark: 'fuji', sky: [[0,'#5d73b8'],[0.55,'#ffb8d0'],[1,'#ffe8f0']], sun: 'sunset', gObs: ['mushroom','fence','rock'], aObs: ['bird'], accent: '#ff77aa' },
-    { code: 'EG', name: 'Egypt', subtitle: 'Gíza', isMountain: false, style: 'desert', landmark: 'pyramids', sky: [[0,'#ff8e3c'],[0.5,'#ffbe55'],[1,'#fff0b8']], sun: 'sun', gObs: ['cactus','rock','box'], aObs: ['bird'], accent: '#f5b027' },
-    { code: 'GR', name: 'Řecko', subtitle: 'Santorini', isMountain: false, style: 'meadow', landmark: 'santorini', sky: [[0,'#1f85ff'],[0.6,'#7ad4ff'],[1,'#e8f8ff']], sun: 'sun', gObs: ['box','bush','rock'], aObs: ['bird'], accent: '#38b6ff' },
-    { code: 'DE', name: 'Německo', subtitle: 'Bavorsko', isMountain: false, style: 'autumn', landmark: 'bavaria', sky: [[0,'#5c2a6b'],[0.5,'#c95c4c'],[1,'#ffd275']], sun: 'sunset', gObs: ['mushroom','stump','fence'], aObs: ['bird'], accent: '#f59e2d' },
-    { code: 'GB', name: 'Velká Británie', subtitle: 'Londýn', isMountain: false, style: 'city', landmark: 'london', sky: [[0,'#121b3d'],[0.55,'#2a3a6b'],[1,'#4d5c8a']], sun: 'night', gObs: ['hydrant','trashcan','box'], aObs: ['bat','plane'], accent: '#66c2ff' },
-    { code: 'NL', name: 'Nizozemsko', subtitle: 'Tulipány', isMountain: false, style: 'meadow', landmark: 'holland', sky: [[0,'#45b3ff'],[0.6,'#9ee4ff'],[1,'#e2fad2']], sun: 'sun', gObs: ['fence','bush','box'], aObs: ['bird'], accent: '#ff6b35' },
-    { code: 'ES', name: 'Španělsko', subtitle: 'Andalusie', isMountain: false, style: 'desert', landmark: 'spain', sky: [[0,'#e86f38'],[0.55,'#ffba5c'],[1,'#ffe8a3']], sun: 'sunset', gObs: ['box','rock','cactus'], aObs: ['bird'], accent: '#ff9f1c' },
-    { code: 'NO', name: 'Norsko', subtitle: 'Fjordy', isMountain: true, style: 'snow', landmark: 'norway', sky: [[0,'#0a1633'],[0.5,'#13315c'],[1,'#2b6187']], sun: 'aurora', gObs: ['snowdrift','icicle','rock'], aObs: ['bird','plane'], accent: '#5ce1a6' },
-    { code: 'SE', name: 'Švédsko', subtitle: 'Laponsko', isMountain: true, style: 'snow', landmark: 'sweden', sky: [[0,'#0d1e42'],[0.5,'#1d4473'],[1,'#4d88b5']], sun: 'aurora', gObs: ['snowdrift','stump','icicle'], aObs: ['bird'], accent: '#ffd93d' },
-    { code: 'FI', name: 'Finsko', subtitle: 'Zimní les', isMountain: true, style: 'snow', landmark: 'finland', sky: [[0,'#0c1a38'],[0.55,'#204878'],[1,'#6ba7cc']], sun: 'aurora', gObs: ['snowdrift','icicle','stump'], aObs: ['bird','plane'], accent: '#7af7ff' },
-    { code: 'IS', name: 'Island', subtitle: 'Ledovce', isMountain: true, style: 'snow', landmark: 'iceland', sky: [[0,'#08142e'],[0.5,'#13385e'],[1,'#2c7596']], sun: 'aurora', gObs: ['icicle','rock','snowdrift'], aObs: ['bird','bat'], accent: '#66f0ff' },
-    { code: 'US', name: 'USA', subtitle: 'New York', isMountain: false, style: 'city', landmark: 'nyc', sky: [[0,'#090d26'],[0.55,'#16204a'],[1,'#28366b']], sun: 'night', gObs: ['trashcan','hydrant','box'], aObs: ['bat','plane'], accent: '#56c2ff' },
-    { code: 'CA', name: 'Kanada', subtitle: 'Skalisté hory', isMountain: true, style: 'autumn', landmark: 'canada', sky: [[0,'#3b5998'],[0.55,'#d97855'],[1,'#ffd285']], sun: 'sunset', gObs: ['stump','rock','mushroom'], aObs: ['bird'], accent: '#ff4d4d' },
-    { code: 'MX', name: 'Mexiko', subtitle: 'Yucatán', isMountain: false, style: 'desert', landmark: 'mexico', sky: [[0,'#e87a30'],[0.55,'#ffbf59'],[1,'#fff0b5']], sun: 'sun', gObs: ['cactus','rock','box'], aObs: ['bird'], accent: '#2ec4b6' },
-    { code: 'BR', name: 'Brazílie', subtitle: 'Rio', isMountain: false, style: 'meadow', landmark: 'rio', sky: [[0,'#26a6ff'],[0.6,'#80e5ff'],[1,'#d8fcc7']], sun: 'sun', gObs: ['bush','rock','box'], aObs: ['bird'], accent: '#38c958' },
-    { code: 'PE', name: 'Peru', subtitle: 'Andy', isMountain: true, style: 'desert', landmark: 'peru', sky: [[0,'#3a6ea5'],[0.55,'#8cc0de'],[1,'#f2e2ba']], sun: 'sun', gObs: ['rock','cactus','stump'], aObs: ['bird'], accent: '#f5b027' },
-    { code: 'CN', name: 'Čína', subtitle: 'Velká zeď', isMountain: false, style: 'autumn', landmark: 'china', sky: [[0,'#6e324a'],[0.5,'#c9594b'],[1,'#ffd68a']], sun: 'sunset', gObs: ['box','rock','fence'], aObs: ['bird','plane'], accent: '#ff5252' },
-    { code: 'KR', name: 'Jižní Korea', subtitle: 'Soul', isMountain: false, style: 'city', landmark: 'seoul', sky: [[0,'#131436'],[0.55,'#3b2b6b'],[1,'#8c4a82']], sun: 'night', gObs: ['hydrant','trashcan','box'], aObs: ['bat','plane'], accent: '#ff77aa' },
-    { code: 'IN', name: 'Indie', subtitle: 'Agra', isMountain: false, style: 'desert', landmark: 'india', sky: [[0,'#6b2c5c'],[0.5,'#e06e43'],[1,'#ffd980']], sun: 'sunset', gObs: ['box','rock','bush'], aObs: ['bird'], accent: '#ff9933' },
-    { code: 'TR', name: 'Turecko', subtitle: 'Kappadokie', isMountain: false, style: 'desert', landmark: 'turkey', sky: [[0,'#4688d9'],[0.55,'#ffb870'],[1,'#ffe8b0']], sun: 'sunset', gObs: ['rock','cactus','box'], aObs: ['bird'], accent: '#ff5c5c' },
-    { code: 'MA', name: 'Maroko', subtitle: 'Sahara', isMountain: false, style: 'desert', landmark: 'morocco', sky: [[0,'#e0632b'],[0.55,'#ffad4d'],[1,'#ffe49e']], sun: 'sun', gObs: ['cactus','rock','box'], aObs: ['bird'], accent: '#f59e2d' },
-    { code: 'AU', name: 'Austrálie', subtitle: 'Sydney a Outback', isMountain: false, style: 'desert', landmark: 'australia', sky: [[0,'#2b92ff'],[0.6,'#8cd8ff'],[1,'#ffe4b5']], sun: 'sun', gObs: ['rock','cactus','bush'], aObs: ['bird','plane'], accent: '#ff7b3b' },
-    { code: 'NZ', name: 'Nový Zéland', subtitle: 'Jižní Alpy', isMountain: true, style: 'meadow', landmark: 'nz', sky: [[0,'#2e8cff'],[0.6,'#8de0ff'],[1,'#dcfae0']], sun: 'sun', gObs: ['rock','bush','fence'], aObs: ['bird'], accent: '#4be36d' },
-    { code: 'PL', name: 'Polsko', subtitle: 'Krakov', isMountain: false, style: 'meadow', landmark: 'krakow', sky: [[0,'#47b2ff'],[0.6,'#9ee0ff'],[1,'#e8f7cc']], sun: 'sun', gObs: ['fence','box','bush'], aObs: ['bird'], accent: '#ff4d6d' },
-    { code: 'SPACE', name: 'Kouzelná galaxie', subtitle: 'Vesmírná tečka', isMountain: false, style: 'galaxy', landmark: 'galaxy', sky: [], sun: 'night', gObs: ['crystal','rock','icicle'], aObs: ['ufo','bat'], accent: '#d96bff' }
+    { code: 'CZ', name: 'Česko', subtitle: 'Praha a louky', lat: 50.08, lon: 14.44, isMountain: false, style: 'meadow', landmark: 'prague', sky: [[0,'#46b8ff'],[0.6,'#92e2ff'],[1,'#dcf7c8']], sun: 'sun', gObs: ['bush','box','fence'], aObs: [], accent: '#4cc938' },
+    { code: 'SK', name: 'Slovensko', subtitle: 'Vysoké Tatry', lat: 49.16, lon: 20.13, isMountain: true, style: 'snow', landmark: 'tatras', sky: [[0,'#2b7cd3'],[0.6,'#7dc6f5'],[1,'#e0f4ff']], sun: 'sun', gObs: ['snowdrift','rock','stump'], aObs: ['bird'], accent: '#56c2ff' },
+    { code: 'IT', name: 'Itálie', subtitle: 'Řím a Toskánsko', lat: 41.90, lon: 12.50, isMountain: false, style: 'meadow', landmark: 'rome', sky: [[0,'#47a8ff'],[0.55,'#ffd28c'],[1,'#fff0c4']], sun: 'sun', gObs: ['bush','fence','box'], aObs: ['bird'], accent: '#45b864' },
+    { code: 'FR', name: 'Francie', subtitle: 'Paříž', lat: 48.86, lon: 2.35, isMountain: false, style: 'city', landmark: 'paris', sky: [[0,'#3b4b8c'],[0.55,'#b86b8a'],[1,'#ffbe8c']], sun: 'sunset', gObs: ['trashcan','hydrant','box'], aObs: ['bird','plane'], accent: '#ff7a99' },
+    { code: 'CH', name: 'Švýcarsko', subtitle: 'Alpy', lat: 46.55, lon: 7.98, isMountain: true, style: 'snow', landmark: 'matterhorn', sky: [[0,'#2374d1'],[0.6,'#80d0ff'],[1,'#eef9ff']], sun: 'sun', gObs: ['snowdrift','icicle','rock'], aObs: ['bird'], accent: '#ff4d5a' },
+    { code: 'AT', name: 'Rakousko', subtitle: 'Tyrolsko', lat: 47.27, lon: 11.40, isMountain: true, style: 'snow', landmark: 'tyrol', sky: [[0,'#2f6db8'],[0.6,'#8ecae6'],[1,'#e6f7ff']], sun: 'sun', gObs: ['snowdrift','stump','rock'], aObs: ['bird','plane'], accent: '#ff6b6b' },
+    { code: 'JP', name: 'Japonsko', subtitle: 'Kjóto a Fudži', lat: 35.68, lon: 139.69, isMountain: true, style: 'autumn', landmark: 'fuji', sky: [[0,'#5d73b8'],[0.55,'#ffb8d0'],[1,'#ffe8f0']], sun: 'sunset', gObs: ['mushroom','fence','rock'], aObs: ['bird'], accent: '#ff77aa' },
+    { code: 'EG', name: 'Egypt', subtitle: 'Gíza', lat: 30.04, lon: 31.24, isMountain: false, style: 'desert', landmark: 'pyramids', sky: [[0,'#ff8e3c'],[0.5,'#ffbe55'],[1,'#fff0b8']], sun: 'sun', gObs: ['cactus','rock','box'], aObs: ['bird'], accent: '#f5b027' },
+    { code: 'GR', name: 'Řecko', subtitle: 'Santorini', lat: 36.39, lon: 25.46, isMountain: false, style: 'meadow', landmark: 'santorini', sky: [[0,'#1f85ff'],[0.6,'#7ad4ff'],[1,'#e8f8ff']], sun: 'sun', gObs: ['box','bush','rock'], aObs: ['bird'], accent: '#38b6ff' },
+    { code: 'DE', name: 'Německo', subtitle: 'Bavorsko', lat: 48.14, lon: 11.58, isMountain: false, style: 'autumn', landmark: 'bavaria', sky: [[0,'#5c2a6b'],[0.5,'#c95c4c'],[1,'#ffd275']], sun: 'sunset', gObs: ['mushroom','stump','fence'], aObs: ['bird'], accent: '#f59e2d' },
+    { code: 'GB', name: 'Velká Británie', subtitle: 'Londýn', lat: 51.51, lon: -0.13, isMountain: false, style: 'city', landmark: 'london', sky: [[0,'#121b3d'],[0.55,'#2a3a6b'],[1,'#4d5c8a']], sun: 'night', gObs: ['hydrant','trashcan','box'], aObs: ['bat','plane'], accent: '#66c2ff' },
+    { code: 'NL', name: 'Nizozemsko', subtitle: 'Tulipány', lat: 52.37, lon: 4.90, isMountain: false, style: 'meadow', landmark: 'holland', sky: [[0,'#45b3ff'],[0.6,'#9ee4ff'],[1,'#e2fad2']], sun: 'sun', gObs: ['fence','bush','box'], aObs: ['bird'], accent: '#ff6b35' },
+    { code: 'ES', name: 'Španělsko', subtitle: 'Andalusie', lat: 37.39, lon: -5.98, isMountain: false, style: 'desert', landmark: 'spain', sky: [[0,'#e86f38'],[0.55,'#ffba5c'],[1,'#ffe8a3']], sun: 'sunset', gObs: ['box','rock','cactus'], aObs: ['bird'], accent: '#ff9f1c' },
+    { code: 'NO', name: 'Norsko', subtitle: 'Fjordy', lat: 60.47, lon: 8.47, isMountain: true, style: 'snow', landmark: 'norway', sky: [[0,'#0a1633'],[0.5,'#13315c'],[1,'#2b6187']], sun: 'aurora', gObs: ['snowdrift','icicle','rock'], aObs: ['bird','plane'], accent: '#5ce1a6' },
+    { code: 'SE', name: 'Švédsko', subtitle: 'Laponsko', lat: 62.00, lon: 15.00, isMountain: true, style: 'snow', landmark: 'sweden', sky: [[0,'#0d1e42'],[0.5,'#1d4473'],[1,'#4d88b5']], sun: 'aurora', gObs: ['snowdrift','stump','icicle'], aObs: ['bird'], accent: '#ffd93d' },
+    { code: 'FI', name: 'Finsko', subtitle: 'Zimní les', lat: 64.96, lon: 25.75, isMountain: true, style: 'snow', landmark: 'finland', sky: [[0,'#0c1a38'],[0.55,'#204878'],[1,'#6ba7cc']], sun: 'aurora', gObs: ['snowdrift','icicle','stump'], aObs: ['bird','plane'], accent: '#7af7ff' },
+    { code: 'IS', name: 'Island', subtitle: 'Ledovce', lat: 64.96, lon: -19.02, isMountain: true, style: 'snow', landmark: 'iceland', sky: [[0,'#08142e'],[0.5,'#13385e'],[1,'#2c7596']], sun: 'aurora', gObs: ['icicle','rock','snowdrift'], aObs: ['bird','bat'], accent: '#66f0ff' },
+    { code: 'US', name: 'USA', subtitle: 'New York', lat: 40.71, lon: -74.01, isMountain: false, style: 'city', landmark: 'nyc', sky: [[0,'#090d26'],[0.55,'#16204a'],[1,'#28366b']], sun: 'night', gObs: ['trashcan','hydrant','box'], aObs: ['bat','plane'], accent: '#56c2ff' },
+    { code: 'CA', name: 'Kanada', subtitle: 'Skalisté hory', lat: 51.18, lon: -115.57, isMountain: true, style: 'autumn', landmark: 'canada', sky: [[0,'#3b5998'],[0.55,'#d97855'],[1,'#ffd285']], sun: 'sunset', gObs: ['stump','rock','mushroom'], aObs: ['bird'], accent: '#ff4d4d' },
+    { code: 'MX', name: 'Mexiko', subtitle: 'Yucatán', lat: 20.68, lon: -88.57, isMountain: false, style: 'desert', landmark: 'mexico', sky: [[0,'#e87a30'],[0.55,'#ffbf59'],[1,'#fff0b5']], sun: 'sun', gObs: ['cactus','rock','box'], aObs: ['bird'], accent: '#2ec4b6' },
+    { code: 'BR', name: 'Brazílie', subtitle: 'Rio', lat: -22.91, lon: -43.17, isMountain: false, style: 'meadow', landmark: 'rio', sky: [[0,'#26a6ff'],[0.6,'#80e5ff'],[1,'#d8fcc7']], sun: 'sun', gObs: ['bush','rock','box'], aObs: ['bird'], accent: '#38c958' },
+    { code: 'PE', name: 'Peru', subtitle: 'Andy', lat: -13.16, lon: -72.54, isMountain: true, style: 'desert', landmark: 'peru', sky: [[0,'#3a6ea5'],[0.55,'#8cc0de'],[1,'#f2e2ba']], sun: 'sun', gObs: ['rock','cactus','stump'], aObs: ['bird'], accent: '#f5b027' },
+    { code: 'CN', name: 'Čína', subtitle: 'Velká zeď', lat: 40.43, lon: 116.57, isMountain: false, style: 'autumn', landmark: 'china', sky: [[0,'#6e324a'],[0.5,'#c9594b'],[1,'#ffd68a']], sun: 'sunset', gObs: ['box','rock','fence'], aObs: ['bird','plane'], accent: '#ff5252' },
+    { code: 'KR', name: 'Jižní Korea', subtitle: 'Soul', lat: 37.57, lon: 126.98, isMountain: false, style: 'city', landmark: 'seoul', sky: [[0,'#131436'],[0.55,'#3b2b6b'],[1,'#8c4a82']], sun: 'night', gObs: ['hydrant','trashcan','box'], aObs: ['bat','plane'], accent: '#ff77aa' },
+    { code: 'IN', name: 'Indie', subtitle: 'Agra', lat: 27.17, lon: 78.04, isMountain: false, style: 'desert', landmark: 'india', sky: [[0,'#6b2c5c'],[0.5,'#e06e43'],[1,'#ffd980']], sun: 'sunset', gObs: ['box','rock','bush'], aObs: ['bird'], accent: '#ff9933' },
+    { code: 'TR', name: 'Turecko', subtitle: 'Kappadokie', lat: 38.64, lon: 34.83, isMountain: false, style: 'desert', landmark: 'turkey', sky: [[0,'#4688d9'],[0.55,'#ffb870'],[1,'#ffe8b0']], sun: 'sunset', gObs: ['rock','cactus','box'], aObs: ['bird'], accent: '#ff5c5c' },
+    { code: 'MA', name: 'Maroko', subtitle: 'Sahara', lat: 31.63, lon: -7.98, isMountain: false, style: 'desert', landmark: 'morocco', sky: [[0,'#e0632b'],[0.55,'#ffad4d'],[1,'#ffe49e']], sun: 'sun', gObs: ['cactus','rock','box'], aObs: ['bird'], accent: '#f59e2d' },
+    { code: 'AU', name: 'Austrálie', subtitle: 'Sydney a Outback', lat: -33.87, lon: 151.21, isMountain: false, style: 'desert', landmark: 'australia', sky: [[0,'#2b92ff'],[0.6,'#8cd8ff'],[1,'#ffe4b5']], sun: 'sun', gObs: ['rock','cactus','bush'], aObs: ['bird','plane'], accent: '#ff7b3b' },
+    { code: 'NZ', name: 'Nový Zéland', subtitle: 'Jižní Alpy', lat: -43.53, lon: 170.50, isMountain: true, style: 'meadow', landmark: 'nz', sky: [[0,'#2e8cff'],[0.6,'#8de0ff'],[1,'#dcfae0']], sun: 'sun', gObs: ['rock','bush','fence'], aObs: ['bird'], accent: '#4be36d' },
+    { code: 'PL', name: 'Polsko', subtitle: 'Krakov', lat: 50.06, lon: 19.94, isMountain: false, style: 'meadow', landmark: 'krakow', sky: [[0,'#47b2ff'],[0.6,'#9ee0ff'],[1,'#e8f7cc']], sun: 'sun', gObs: ['fence','box','bush'], aObs: ['bird'], accent: '#ff4d6d' },
+
+    // 20 NEW WORLD COUNTRIES (Levels 31-50)
+    { code: 'PT', name: 'Portugalsko', subtitle: 'Lisabon', lat: 38.72, lon: -9.14, isMountain: false, style: 'desert', landmark: 'lisbon', sky: [[0,'#2b9cff'],[0.58,'#9ce0ff'],[1,'#ffe8b8']], sun: 'sun', gObs: ['box','fence','rock'], aObs: ['bird'], accent: '#2ec46b' },
+    { code: 'IE', name: 'Irsko', subtitle: 'Smaragdový ostrov', lat: 53.35, lon: -6.26, isMountain: false, style: 'meadow', landmark: 'ireland', sky: [[0,'#3f8ce0'],[0.6,'#9ad6f5'],[1,'#d4f7d0']], sun: 'sun', gObs: ['bush','rock','fence'], aObs: ['bird'], accent: '#169b62' },
+    { code: 'BE', name: 'Belgie', subtitle: 'Bruggy', lat: 51.21, lon: 3.22, isMountain: false, style: 'city', landmark: 'bruges', sky: [[0,'#4d78b8'],[0.55,'#b8c7e0'],[1,'#ffe5bd']], sun: 'sunset', gObs: ['box','hydrant','fence'], aObs: ['bird'], accent: '#f5b027' },
+    { code: 'DK', name: 'Dánsko', subtitle: 'Kodaň', lat: 55.68, lon: 12.57, isMountain: false, style: 'meadow', landmark: 'copenhagen', sky: [[0,'#3b9eff'],[0.6,'#9ee2ff'],[1,'#e3f7e8']], sun: 'sun', gObs: ['fence','box','bush'], aObs: ['bird'], accent: '#e63946' },
+    { code: 'HR', name: 'Chorvatsko', subtitle: 'Dubrovník', lat: 42.65, lon: 18.09, isMountain: false, style: 'meadow', landmark: 'dubrovnik', sky: [[0,'#1c82ff'],[0.6,'#7ad4ff'],[1,'#e8f8ff']], sun: 'sun', gObs: ['rock','box','bush'], aObs: ['bird'], accent: '#38b6ff' },
+    { code: 'HU', name: 'Maďarsko', subtitle: 'Budapešť', lat: 47.50, lon: 19.04, isMountain: false, style: 'autumn', landmark: 'budapest', sky: [[0,'#4a2c6b'],[0.52,'#cf5c4c'],[1,'#ffd27a']], sun: 'sunset', gObs: ['fence','box','stump'], aObs: ['bird'], accent: '#ff7b54' },
+    { code: 'RO', name: 'Rumunsko', subtitle: 'Transylvánie', lat: 45.65, lon: 25.60, isMountain: true, style: 'autumn', landmark: 'transylvania', sky: [[0,'#1d1b47'],[0.55,'#4a3b7a'],[1,'#966b8c']], sun: 'night', gObs: ['stump','rock','mushroom'], aObs: ['bat','bird'], accent: '#b366ff' },
+    { code: 'UA', name: 'Ukrajina', subtitle: 'Slunečnicové pláně', lat: 49.00, lon: 31.17, isMountain: false, style: 'meadow', landmark: 'ukraine', sky: [[0,'#1e78d9'],[0.6,'#66b8ff'],[1,'#d4f0ff']], sun: 'sun', gObs: ['bush','fence','box'], aObs: ['bird'], accent: '#ffd700' },
+    { code: 'BG', name: 'Bulharsko', subtitle: 'Rila', lat: 42.13, lon: 23.34, isMountain: true, style: 'snow', landmark: 'rila', sky: [[0,'#2c64b0'],[0.6,'#80c0eb'],[1,'#e0f4ff']], sun: 'sun', gObs: ['rock','stump','snowdrift'], aObs: ['bird'], accent: '#45b864' },
+    { code: 'TH', name: 'Thajsko', subtitle: 'Bangkok', lat: 13.76, lon: 100.50, isMountain: false, style: 'desert', landmark: 'bangkok', sky: [[0,'#4a235a'],[0.5,'#d95b43'],[1,'#ffd470']], sun: 'sunset', gObs: ['box','bush','rock'], aObs: ['bird','bat'], accent: '#ffd23f' },
+    { code: 'VN', name: 'Vietnam', subtitle: 'Zátoka Ha Long', lat: 20.91, lon: 107.18, isMountain: false, style: 'meadow', landmark: 'halong', sky: [[0,'#287d8c'],[0.6,'#79d1c3'],[1,'#d8f7e6']], sun: 'sun', gObs: ['rock','bush','box'], aObs: ['bird'], accent: '#2ec4b6' },
+    { code: 'ID', name: 'Indonésie', subtitle: 'Bali', lat: -8.41, lon: 115.19, isMountain: false, style: 'meadow', landmark: 'bali', sky: [[0,'#269eff'],[0.55,'#8ce0ff'],[1,'#dcf7c8']], sun: 'sun', gObs: ['bush','stump','rock'], aObs: ['bird'], accent: '#38c958' },
+    { code: 'PH', name: 'Filipíny', subtitle: 'Palawan', lat: 9.83, lon: 118.74, isMountain: false, style: 'meadow', landmark: 'palawan', sky: [[0,'#178cff'],[0.6,'#73e2ff'],[1,'#e0fff8']], sun: 'sun', gObs: ['rock','bush','box'], aObs: ['bird'], accent: '#48d1ff' },
+    { code: 'NP', name: 'Nepál', subtitle: 'Himálaj', lat: 27.99, lon: 86.93, isMountain: true, style: 'snow', landmark: 'himalaya', sky: [[0,'#163878'],[0.55,'#5e9ce0'],[1,'#e6f5ff']], sun: 'sun', gObs: ['snowdrift','icicle','rock'], aObs: ['bird'], accent: '#ff4d6d' },
+    { code: 'KE', name: 'Keňa', subtitle: 'Savana', lat: -1.29, lon: 36.82, isMountain: false, style: 'desert', landmark: 'savanna', sky: [[0,'#5e1f3a'],[0.5,'#e0632b'],[1,'#ffd269']], sun: 'sunset', gObs: ['rock','bush','stump'], aObs: ['bird'], accent: '#ff8c2b' },
+    { code: 'ZA', name: 'Jižní Afrika', subtitle: 'Kapské Město', lat: -33.92, lon: 18.42, isMountain: false, style: 'meadow', landmark: 'capetown', sky: [[0,'#2b8cff'],[0.6,'#8cd8ff'],[1,'#e6f5d8']], sun: 'sun', gObs: ['rock','bush','box'], aObs: ['bird','plane'], accent: '#38c958' },
+    { code: 'AR', name: 'Argentina', subtitle: 'Patagonie', lat: -49.33, lon: -72.89, isMountain: true, style: 'snow', landmark: 'patagonia', sky: [[0,'#1e56a0'],[0.58,'#74acdf'],[1,'#e6f4ff']], sun: 'sun', gObs: ['snowdrift','rock','icicle'], aObs: ['bird'], accent: '#74acdf' },
+    { code: 'CL', name: 'Chile', subtitle: 'Atacama a Andy', lat: -23.86, lon: -69.13, isMountain: true, style: 'desert', landmark: 'atacama', sky: [[0,'#2b225c'],[0.52,'#a84b5c'],[1,'#ffba75']], sun: 'sunset', gObs: ['cactus','rock','box'], aObs: ['bird'], accent: '#ff7b54' },
+    { code: 'CO', name: 'Kolumbie', subtitle: 'Andská káva', lat: 4.71, lon: -74.07, isMountain: false, style: 'meadow', landmark: 'colombia', sky: [[0,'#2e96ff'],[0.6,'#8ee0ff'],[1,'#dcf7c8']], sun: 'sun', gObs: ['bush','box','stump'], aObs: ['bird'], accent: '#fcd116' },
+    { code: 'CU', name: 'Kuba', subtitle: 'Havana', lat: 23.11, lon: -82.37, isMountain: false, style: 'desert', landmark: 'havana', sky: [[0,'#2699ff'],[0.55,'#9ee6ff'],[1,'#ffe8c4']], sun: 'sun', gObs: ['box','bush','fence'], aObs: ['bird','plane'], accent: '#ff5c8a' },
+
+    // LEVEL 51 BONUS FINALE
+    { code: 'SPACE', name: 'Kouzelná galaxie', subtitle: 'Vesmírná tečka', lat: null, lon: null, isMountain: false, style: 'galaxy', landmark: 'galaxy', sky: [], sun: 'night', gObs: ['crystal','rock','icicle'], aObs: ['ufo','bat'], accent: '#d96bff' }
   ];
 
   function createCountryRenderer(spec) {
@@ -1012,30 +1166,33 @@
   var LEVELS = COUNTRY_SPECS.map(function (spec, idx) {
     var lvl = idx + 1;
     var renderers = createCountryRenderer(spec);
-    var speed = Math.min(445, Math.round(240 + (lvl - 1) * 14.6));
-    var spawnMin = Math.max(0.95, Number((1.65 - (lvl - 1) * 0.045).toFixed(2)));
-    var spawnMax = Math.max(1.50, Number((2.45 - (lvl - 1) * 0.06).toFixed(2)));
-    var aerialChance = (lvl === 1 || spec.aObs.length === 0) ? 0 : Math.min(0.22, Number((0.05 + (lvl - 2) * 0.014).toFixed(3)));
-    var doubleChance = (lvl <= 2) ? 0 : Math.min(0.24, Number((0.05 + (lvl - 3) * 0.016).toFixed(3)));
-    var miceGoal = (lvl === 1) ? 15 : Math.min(45, 14 + lvl * 2);
+    var t50 = Math.min(1, (lvl - 1) / 49);
+    var speed = Math.min(465, Math.round(240 + t50 * 225));
+    var spawnMin = Math.max(0.90, Number((1.65 - t50 * 0.75).toFixed(2)));
+    var spawnMax = Math.max(1.45, Number((2.45 - t50 * 1.00).toFixed(2)));
+    var aerialChance = (lvl === 1 || spec.aObs.length === 0) ? 0 : Math.min(0.24, Number((0.05 + ((lvl - 2) / 48) * 0.19).toFixed(3)));
+    var doubleChance = (lvl <= 2) ? 0 : Math.min(0.24, Number((0.05 + ((lvl - 3) / 47) * 0.19).toFixed(3)));
+    var miceGoal = (lvl === 51) ? 45 : Math.min(44, Math.round(15 + t50 * 29));
 
     return {
       level: lvl,
       countryCode: spec.code,
       name: spec.name,
       subtitle: spec.subtitle,
+      lat: spec.lat,
+      lon: spec.lon,
       isMountain: !!spec.isMountain,
       miceGoal: miceGoal,
       speed: speed,
       spawnIntervalMin: spawnMin,
       spawnIntervalMax: spawnMax,
-      mouseIntervalMin: Math.max(0.84, Number((1.15 - (lvl - 1) * 0.015).toFixed(2))),
-      mouseIntervalMax: Math.max(1.40, Number((1.85 - (lvl - 1) * 0.02).toFixed(2))),
+      mouseIntervalMin: Math.max(0.82, Number((1.15 - t50 * 0.33).toFixed(2))),
+      mouseIntervalMax: Math.max(1.38, Number((1.85 - t50 * 0.47).toFixed(2))),
       groundObstacles: spec.gObs.slice(),
       aerialObstacles: spec.aObs.slice(),
       aerialChance: aerialChance,
       doubleObstacleChance: doubleChance,
-      goldenMouseChance: Math.min(0.26, Number((0.14 + (lvl - 1) * 0.005).toFixed(3))),
+      goldenMouseChance: Math.min(0.26, Number((0.14 + t50 * 0.12).toFixed(3))),
       groundHeight: GROUND_HEIGHT,
       accentColor: spec.accent,
       platformStyle: spec.style,
@@ -1053,6 +1210,8 @@
         countryCode: base.countryCode,
         name: base.name,
         subtitle: base.subtitle,
+        lat: base.lat,
+        lon: base.lon,
         isMountain: base.isMountain,
         miceGoal: base.miceGoal,
         speed: base.speed,
@@ -1073,7 +1232,6 @@
       };
     }
 
-    // Level 32+: cycle the World Tour with master-tier challenge
     var idx = (lvl - 1) % LEVELS.length;
     var extra = lvl - LEVELS.length;
     var cycle = Math.floor((lvl - 1) / LEVELS.length) + 1;
@@ -1085,16 +1243,18 @@
       countryCode: tmpl.countryCode,
       name: tmpl.name,
       subtitle: tmpl.subtitle + ' • Cyklus ' + cycle,
+      lat: tmpl.lat,
+      lon: tmpl.lon,
       isMountain: tmpl.isMountain,
       miceGoal: 45,
-      speed: Math.min(470, 445 + extra * 5),
-      spawnIntervalMin: 0.92,
-      spawnIntervalMax: 1.45,
+      speed: Math.min(485, 465 + extra * 4),
+      spawnIntervalMin: 0.88,
+      spawnIntervalMax: 1.42,
       mouseIntervalMin: 0.82,
       mouseIntervalMax: 1.38,
       groundObstacles: tmpl.groundObstacles.slice(),
       aerialObstacles: aerialObs,
-      aerialChance: 0.22,
+      aerialChance: 0.24,
       doubleObstacleChance: 0.24,
       goldenMouseChance: 0.26,
       groundHeight: GROUND_HEIGHT,
@@ -1108,6 +1268,7 @@
   window.Catto.Biomes = {
     LEVELS: LEVELS,
     getLevelConfig: getLevelConfig,
-    drawWavingFlag: drawWavingFlag
+    drawWavingFlag: drawWavingFlag,
+    drawStaticFlag: drawStaticFlag
   };
 })();

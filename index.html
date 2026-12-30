@@ -96,6 +96,9 @@
             <button type="button" class="pixel-btn pixel-btn-secondary" id="btnOpenShopStart">
               🛍 Obchod &amp; Mise
             </button>
+            <button type="button" class="pixel-btn pixel-btn-secondary" id="btnOpenMapStart">
+              🗺 Mapa světa
+            </button>
           </div>
         </div>
       </section>
@@ -156,6 +159,9 @@
             <button type="button" class="pixel-btn pixel-btn-secondary" id="btnOpenShopOver">
               🛍 Obchod &amp; Mise
             </button>
+            <button type="button" class="pixel-btn pixel-btn-secondary" id="btnOpenMapOver">
+              🗺 Mapa světa
+            </button>
           </div>
         </div>
       </section>
@@ -179,6 +185,17 @@
           </div>
 
           <div class="shop-body" id="shopContent"></div>
+        </div>
+      </section>
+
+      <!-- World Map Modal -->
+      <section class="overlay hidden" id="overlayMap" aria-label="Mapa světa">
+        <div class="overlay-card map-card">
+          <div class="shop-header">
+            <h2 class="shop-title">🗺 Mapa světa</h2>
+            <button type="button" class="hud-btn shop-close-btn" id="btnCloseMap" aria-label="Zavřít mapu světa">✕</button>
+          </div>
+          <div class="map-body" id="worldMapContainer"></div>
         </div>
       </section>
     </main>
@@ -209,6 +226,7 @@
   <script defer src="js/meta.js"></script>
   <script defer src="js/sprites.js"></script>
   <script defer src="js/biomes.js"></script>
+  <script defer src="js/worldmap.js"></script>
   <script defer src="js/engine.js"></script>
   <script defer src="js/main.js"></script>
 </body>

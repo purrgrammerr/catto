@@ -57,6 +57,11 @@
     var overlayPause = document.getElementById('overlayPause');
     var overlayGameOver = document.getElementById('overlayGameOver');
     var overlayShop = document.getElementById('overlayShop');
+    var overlayMap = document.getElementById('overlayMap');
+    var worldMapContainer = document.getElementById('worldMapContainer');
+    var btnOpenMapStart = document.getElementById('btnOpenMapStart');
+    var btnOpenMapOver = document.getElementById('btnOpenMapOver');
+    var btnCloseMap = document.getElementById('btnCloseMap');
 
     var startCoins = document.getElementById('startCoins');
     var startNudge = document.getElementById('startNudge');
@@ -97,6 +102,7 @@
     var lastRenderedFeverKey = '';
 
     var shopOpen = false;
+    var mapOpen = false;
     var activeShopTab = 'skins';
 
     // Toast Queue
@@ -252,10 +258,13 @@
       if (st.state === 'playing' && shopOpen) {
         closeShop();
       }
+      if (st.state === 'playing' && mapOpen) {
+        closeMap();
+      }
 
-      overlayStart.classList.toggle('hidden', st.state !== 'start' || shopOpen);
+      overlayStart.classList.toggle('hidden', st.state !== 'start' || shopOpen || mapOpen);
       overlayPause.classList.toggle('hidden', st.state !== 'paused');
-      overlayGameOver.classList.toggle('hidden', st.state !== 'gameover' || shopOpen);
+      overlayGameOver.classList.toggle('hidden', st.state !== 'gameover' || shopOpen || mapOpen);
 
       pauseIcon.textContent = st.state === 'paused' ? '▶' : '❚❚';
       btnPause.disabled = (st.state === 'start' || st.state === 'gameover');
@@ -637,6 +646,49 @@
       })(shopTabs[ti]);
     }
 
+    function openMap() {
+      mapOpen = true;
+      shopOpen = false;
+      if (window.Catto.Audio) {
+        window.Catto.Audio.unlock();
+        window.Catto.Audio.playClick();
+      }
+      if (overlayShop) overlayShop.classList.add('hidden');
+      if (overlayMap) overlayMap.classList.remove('hidden');
+      overlayStart.classList.add('hidden');
+      overlayGameOver.classList.add('hidden');
+
+      var bestLevel = 1;
+      if (window.Catto.Meta && typeof window.Catto.Meta.getState === 'function') {
+        var ms = window.Catto.Meta.getState();
+        bestLevel = (ms && ms.stats && typeof ms.stats.bestLevel === 'number') ? ms.stats.bestLevel : 1;
+      }
+      if (window.Catto.WorldMap && typeof window.Catto.WorldMap.render === 'function' && worldMapContainer) {
+        window.Catto.WorldMap.render(worldMapContainer, bestLevel);
+      }
+    }
+
+    function closeMap() {
+      mapOpen = false;
+      if (window.Catto.Audio) {
+        window.Catto.Audio.playClick();
+      }
+      if (overlayMap) overlayMap.classList.add('hidden');
+      var st = game.getState();
+      overlayStart.classList.toggle('hidden', st.state !== 'start');
+      overlayGameOver.classList.toggle('hidden', st.state !== 'gameover');
+    }
+
+    if (btnOpenMapStart) {
+      btnOpenMapStart.addEventListener('click', openMap);
+    }
+    if (btnOpenMapOver) {
+      btnOpenMapOver.addEventListener('click', openMap);
+    }
+    if (btnCloseMap) {
+      btnCloseMap.addEventListener('click', closeMap);
+    }
+
     if (btnOpenShopStart) {
       btnOpenShopStart.addEventListener('click', function () { openShop('skins'); });
     }
@@ -700,6 +752,14 @@
 
     window.addEventListener('keydown', function (e) {
       var code = e.code;
+
+      if (mapOpen) {
+        if (code === 'Escape') {
+          e.preventDefault();
+          closeMap();
+        }
+        return;
+      }
 
       if (shopOpen) {
         if (code === 'Escape') {

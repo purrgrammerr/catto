@@ -370,6 +370,7 @@
     }
     this.resetGame();
     this.state = 'playing';
+    this.recordMetaEvent('level', 1);
     this.showLevelBanner(this.config.level, this.config.name, this.config.subtitle, 1.4);
     if (this.audio && typeof this.audio.startMusic === 'function') {
       this.audio.startMusic(this.level);
