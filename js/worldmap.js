@@ -6,10 +6,10 @@
   var SVG_NS = 'http://www.w3.org/2000/svg';
   var MAP_W = 1000;
   var MAP_H = 500;
-  var VIEWBOX_WORLD = '0 0 1000 500';
-  var VIEWBOX_EUROPE = '435 58 185 115';
+  var MIN_SCALE = 1;
+  var MAX_SCALE = 6.5;
 
-  var flagDataUrlCache = {};
+  var paintedFlagCache = {};
 
   // Exact Equirectangular projection: lon [-180..180] -> [0..1000], lat [90..-90] -> [0..500]
   function project(lon, lat) {
@@ -19,25 +19,41 @@
     ];
   }
 
-  function ringToPath(ring) {
-    var parts = [];
-    for (var i = 0; i < ring.length; i++) {
-      var pt = project(ring[i][0], ring[i][1]);
-      parts.push((i === 0 ? 'M' : 'L') + pt[0] + ',' + pt[1]);
+  // Convert a closed [lon, lat] ring into a smooth organic quadratic Bézier SVG path
+  // Midpoint quadratic splines are C1-smooth, never overshoot, and keep shared borders cohesive
+  function ringToSmoothPath(ring) {
+    var n = ring.length;
+    if (n < 3) return '';
+    var pts = [];
+    for (var i = 0; i < n; i++) {
+      pts.push(project(ring[i][0], ring[i][1]));
+    }
+    var last = pts[n - 1];
+    var first = pts[0];
+    var startX = Math.round(((last[0] + first[0]) * 0.5) * 10) / 10;
+    var startY = Math.round(((last[1] + first[1]) * 0.5) * 10) / 10;
+    var parts = ['M' + startX + ',' + startY];
+
+    for (var j = 0; j < n; j++) {
+      var curr = pts[j];
+      var next = pts[(j + 1) % n];
+      var midX = Math.round(((curr[0] + next[0]) * 0.5) * 10) / 10;
+      var midY = Math.round(((curr[1] + next[1]) * 0.5) * 10) / 10;
+      parts.push('Q' + curr[0] + ',' + curr[1] + ' ' + midX + ',' + midY);
     }
     parts.push('Z');
     return parts.join(' ');
   }
 
-  function ringsToPath(rings) {
+  function ringsToSmoothPath(rings) {
     var parts = [];
     for (var i = 0; i < rings.length; i++) {
-      parts.push(ringToPath(rings[i]));
+      parts.push(ringToSmoothPath(rings[i]));
     }
     return parts.join(' ');
   }
 
-  // Neutral non-playable base continents so the global blank-map silhouette is 100% cohesive
+  // Neutral non-playable base continents so the global illustrated silhouette is 100% cohesive
   var BASE_LANDMASSES = [
     // North America & Central America
     [
@@ -126,7 +142,7 @@
     [180, -79], [180, -90], [-180, -90]
   ];
 
-  // All 50 individual playable country polygons (array of rings per country code, [lon, lat])
+  // All 50 individual playable country shapes (array of rings per country code, [lon, lat])
   var COUNTRY_SHAPES = {
     // --- Europe (25) ---
     PT: [[[-9.5, 37.0], [-9.5, 42.0], [-6.5, 42.0], [-7.2, 37.0]]],
@@ -215,6 +231,14 @@
     ]
   };
 
+  // Gentle hand-drawn ocean wave accents [x, y, width]
+  var OCEAN_WAVES = [
+    [90, 210, 28], [135, 295, 24], [75, 340, 22], [200, 395, 30],
+    [355, 165, 26], [395, 225, 28], [375, 330, 26], [420, 415, 24],
+    [665, 330, 28], [725, 380, 26], [620, 395, 24], [895, 200, 28],
+    [925, 275, 26], [875, 315, 22], [935, 390, 24]
+  ];
+
   function createSvgEl(tag, attrs) {
     var el = document.createElementNS(SVG_NS, tag);
     if (attrs) {
@@ -265,19 +289,77 @@
     }
     ctx.fillStyle = '#29406e';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 11px monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(String(code || '?'), canvas.width / 2, canvas.height / 2);
   }
 
-  function getFlagPatternDataUrl(code) {
-    if (flagDataUrlCache[code]) return flagDataUrlCache[code];
+  // Render a high-res 180x120 flag with hand-painted watercolor/paper brush texture & soft inner edge shading
+  function getPaintedFlagDataUrl(code) {
+    if (paintedFlagCache[code]) return paintedFlagCache[code];
+    var w = 180;
+    var h = 120;
     var canvas = document.createElement('canvas');
-    canvas.width = 90;
-    canvas.height = 60;
+    canvas.width = w;
+    canvas.height = h;
+    var ctx = canvas.getContext ? canvas.getContext('2d') : null;
+    if (!ctx) return '';
+
+    // 1. Base accurate flag
     drawMiniFlag(canvas, code);
+
+    // 2. Soft warm art-paper wash so flag pigments look painted onto illustrated parchment
+    ctx.save();
+    ctx.fillStyle = 'rgba(252, 247, 236, 0.13)';
+    ctx.fillRect(0, 0, w, h);
+
+    // 3. Deterministic watercolor brush strokes (diagonal translucent pigment bands)
+    var seed = 0;
+    for (var s = 0; s < code.length; s++) seed = seed * 31 + code.charCodeAt(s);
+
+    for (var i = 0; i < 14; i++) {
+      var bx = ((seed * 17 + i * 37) % (w + 40)) - 20;
+      var by = ((seed * 13 + i * 29) % (h + 20)) - 10;
+      var bw = 38 + ((seed + i * 19) % 44);
+      var bh = 8 + ((seed + i * 11) % 10);
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.rotate(-0.26 + ((i % 5) - 2) * 0.06);
+      ctx.fillStyle = i % 2 === 0
+        ? 'rgba(255, 253, 246, 0.11)'
+        : 'rgba(32, 42, 60, 0.065)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, bw * 0.5, bh * 0.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 4. Fine watercolor paper tooth / pigment grain
+    for (var g = 0; g < 26; g++) {
+      var gx = (seed * 23 + g * 43) % w;
+      var gy = (seed * 19 + g * 31) % h;
+      var gr = 2 + (g % 4);
+      ctx.fillStyle = g % 3 === 0 ? 'rgba(255, 250, 240, 0.10)' : 'rgba(40, 48, 66, 0.055)';
+      ctx.beginPath();
+      ctx.arc(gx, gy, gr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 5. Soft hand-tinted inner edge vignette
+    var topShade = ctx.createLinearGradient(0, 0, 0, h);
+    topShade.addColorStop(0, 'rgba(35, 45, 65, 0.14)');
+    topShade.addColorStop(0.18, 'rgba(255, 255, 255, 0.03)');
+    topShade.addColorStop(0.82, 'rgba(255, 255, 255, 0.0)');
+    topShade.addColorStop(1, 'rgba(28, 36, 52, 0.18)');
+    ctx.fillStyle = topShade;
+    ctx.fillRect(0, 0, w, h);
+
+    var sideShade = ctx.createLinearGradient(0, 0, w, 0);
+    sideShade.addColorStop(0, 'rgba(35, 45, 65, 0.12)');
+    sideShade.addColorStop(0.14, 'rgba(0, 0, 0, 0)');
+    sideShade.addColorStop(0.86, 'rgba(0, 0, 0, 0)');
+    sideShade.addColorStop(1, 'rgba(35, 45, 65, 0.12)');
+    ctx.fillStyle = sideShade;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+
     var url = '';
     try {
       if (typeof canvas.toDataURL === 'function') {
@@ -287,20 +369,51 @@
       url = '';
     }
     if (url) {
-      flagDataUrlCache[code] = url;
+      paintedFlagCache[code] = url;
     }
     return url;
   }
 
-  function fallbackCountryPath(country) {
-    var pt = project(country.lon, country.lat);
-    var r = 6;
-    return (
-      'M' + (pt[0] - r) + ',' + (pt[1] - r) +
-      ' L' + (pt[0] + r) + ',' + (pt[1] - r) +
-      ' L' + (pt[0] + r) + ',' + (pt[1] + r) +
-      ' L' + (pt[0] - r) + ',' + (pt[1] + r) + ' Z'
-    );
+  function buildCompassRose() {
+    var g = createSvgEl('g', {
+      class: 'world-map-compass',
+      transform: 'translate(74, 424)',
+      opacity: '0.72',
+      'pointer-events': 'none'
+    });
+    g.appendChild(createSvgEl('circle', {
+      r: 22, fill: 'rgba(245, 250, 255, 0.35)', stroke: '#4c6f89',
+      'stroke-width': 1.1, 'vector-effect': 'non-scaling-stroke'
+    }));
+    g.appendChild(createSvgEl('circle', {
+      r: 17, fill: 'none', stroke: '#4c6f89',
+      'stroke-width': 0.6, 'stroke-dasharray': '2 2', 'vector-effect': 'non-scaling-stroke'
+    }));
+    // 4-point star
+    g.appendChild(createSvgEl('path', {
+      d: 'M0,-16 L3.5,-3.5 L16,0 L3.5,3.5 L0,16 L-3.5,3.5 L-16,0 L-3.5,-3.5 Z',
+      fill: '#50728d', stroke: '#2c4257', 'stroke-width': 0.7, 'vector-effect': 'non-scaling-stroke'
+    }));
+    g.appendChild(createSvgEl('path', {
+      d: 'M0,-16 L3.5,-3.5 L0,0 Z',
+      fill: '#d96b52'
+    }));
+    var nTxt = createSvgEl('text', {
+      x: 0, y: -25, 'text-anchor': 'middle', fill: '#35546d',
+      'font-size': '9', 'font-weight': '700', 'font-family': 'Georgia, serif'
+    });
+    nTxt.textContent = 'S';
+    g.appendChild(nTxt);
+    return g;
+  }
+
+  function clampCamera(scale, tx, ty) {
+    var s = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale));
+    var minTx = MAP_W - MAP_W * s;
+    var minTy = MAP_H - MAP_H * s;
+    var cx = Math.min(0, Math.max(minTx, tx));
+    var cy = Math.min(0, Math.max(minTy, ty));
+    return { scale: s, tx: cx, ty: cy };
   }
 
   function render(containerEl, bestLevel) {
@@ -315,7 +428,7 @@
     var wrap = document.createElement('div');
     wrap.className = 'world-map-wrap';
 
-    // 1. Summary header + progress bar
+    // 1. Progress Header
     var header = document.createElement('div');
     header.className = 'world-map-header';
 
@@ -340,55 +453,35 @@
     header.appendChild(barOuter);
     wrap.appendChild(header);
 
-    // 2. View Zoom Toggle (Celý svět / Detail Evropy)
-    var toggleBar = document.createElement('div');
-    toggleBar.className = 'map-view-toggle';
-
-    var btnWorld = document.createElement('button');
-    btnWorld.type = 'button';
-    btnWorld.className = 'map-view-btn active';
-    btnWorld.setAttribute('data-view', 'world');
-    btnWorld.textContent = '🌍 Celý svět';
-
-    var btnEurope = document.createElement('button');
-    btnEurope.type = 'button';
-    btnEurope.className = 'map-view-btn';
-    btnEurope.setAttribute('data-view', 'europe');
-    btnEurope.textContent = '🇪🇺 Detail Evropy';
-
-    toggleBar.appendChild(btnWorld);
-    toggleBar.appendChild(btnEurope);
-    wrap.appendChild(toggleBar);
-
-    // 3. Political Blank Map SVG ("Slepá mapa")
+    // 2. Interactive Illustrated Map Viewport
     var svgWrap = document.createElement('div');
     svgWrap.className = 'world-map-stage';
 
     var svg = createSvgEl('svg', {
-      viewBox: VIEWBOX_WORLD,
+      viewBox: '0 0 ' + MAP_W + ' ' + MAP_H,
       class: 'world-map-svg',
       role: 'img',
-      'aria-label': 'Slepá politická mapa světa s 50 zeměmi'
+      'aria-label': 'Kreslená interaktivní mapa světa s 50 zeměmi'
     });
 
     var defs = createSvgEl('defs');
 
-    // Calm cartographic ocean gradient
+    // Modern illustrated pastel sky-teal ocean gradient
     var oceanGrad = createSvgEl('linearGradient', {
-      id: 'cattoBlankOcean',
+      id: 'cattoAtlasOcean',
       x1: '0%', y1: '0%', x2: '0%', y2: '100%'
     });
-    oceanGrad.appendChild(createSvgEl('stop', { offset: '0%', 'stop-color': '#bfd7ea' }));
-    oceanGrad.appendChild(createSvgEl('stop', { offset: '55%', 'stop-color': '#d2e4f2' }));
-    oceanGrad.appendChild(createSvgEl('stop', { offset: '100%', 'stop-color': '#b6cfe4' }));
+    oceanGrad.appendChild(createSvgEl('stop', { offset: '0%', 'stop-color': '#cce8f4' }));
+    oceanGrad.appendChild(createSvgEl('stop', { offset: '55%', 'stop-color': '#a8d4ea' }));
+    oceanGrad.appendChild(createSvgEl('stop', { offset: '100%', 'stop-color': '#8ec2df' }));
     defs.appendChild(oceanGrad);
 
-    // Build SVG <pattern> flag-fills for every unlocked country
+    // Painted flag <pattern> definitions for unlocked countries
     var flagPatternAvailable = {};
     for (var f = 0; f < countries.length; f++) {
       var fc = countries[f];
       if (fc.level > reached) continue;
-      var dataUrl = getFlagPatternDataUrl(fc.countryCode);
+      var dataUrl = getPaintedFlagDataUrl(fc.countryCode);
       if (dataUrl) {
         var pat = createSvgEl('pattern', {
           id: 'wm-flag-' + fc.countryCode,
@@ -396,71 +489,90 @@
           width: '1',
           height: '1'
         });
-        var img = createSvgEl('image', {
+        pat.appendChild(createSvgEl('image', {
           href: dataUrl,
-          x: '0',
-          y: '0',
-          width: '1',
-          height: '1',
+          x: '0', y: '0', width: '1', height: '1',
           preserveAspectRatio: 'xMidYMid slice'
-        });
-        pat.appendChild(img);
+        }));
         defs.appendChild(pat);
         flagPatternAvailable[fc.countryCode] = true;
       }
     }
-
     svg.appendChild(defs);
 
+    // Camera group for silky-smooth pan & zoom
+    var cameraGroup = createSvgEl('g', {
+      id: 'wmCamera',
+      transform: 'translate(0, 0) scale(1)'
+    });
+
     // Ocean backdrop
-    svg.appendChild(createSvgEl('rect', {
+    cameraGroup.appendChild(createSvgEl('rect', {
       x: 0, y: 0, width: MAP_W, height: MAP_H,
-      fill: 'url(#cattoBlankOcean)'
+      fill: 'url(#cattoAtlasOcean)'
     }));
 
-    // Subtle cartographic graticule
-    var gridGroup = createSvgEl('g', { class: 'world-map-graticule', 'pointer-events': 'none' });
+    // Subtle hand-drawn graticule & ocean wave accents
+    var decorGroup = createSvgEl('g', { class: 'world-map-decor', 'pointer-events': 'none' });
     var lons = [-150, -120, -90, -60, -30, 0, 30, 60, 90, 120, 150];
     for (var gLon = 0; gLon < lons.length; gLon++) {
       var gx = project(lons[gLon], 0)[0];
-      gridGroup.appendChild(createSvgEl('line', {
+      decorGroup.appendChild(createSvgEl('line', {
         x1: gx, y1: 0, x2: gx, y2: MAP_H,
-        stroke: lons[gLon] === 0 ? 'rgba(55, 75, 105, 0.22)' : 'rgba(55, 75, 105, 0.11)',
-        'stroke-width': lons[gLon] === 0 ? 0.9 : 0.6
+        stroke: 'rgba(65, 108, 138, 0.14)',
+        'stroke-width': 0.7,
+        'vector-effect': 'non-scaling-stroke'
       }));
     }
     var lats = [-60, -30, 0, 30, 60];
     for (var gLat = 0; gLat < lats.length; gLat++) {
       var gy = project(0, lats[gLat])[1];
-      gridGroup.appendChild(createSvgEl('line', {
+      decorGroup.appendChild(createSvgEl('line', {
         x1: 0, y1: gy, x2: MAP_W, y2: gy,
-        stroke: lats[gLat] === 0 ? 'rgba(55, 75, 105, 0.28)' : 'rgba(55, 75, 105, 0.11)',
-        'stroke-width': lats[gLat] === 0 ? 1.0 : 0.6,
-        'stroke-dasharray': lats[gLat] === 0 ? '4 4' : ''
+        stroke: lats[gLat] === 0 ? 'rgba(65, 108, 138, 0.24)' : 'rgba(65, 108, 138, 0.14)',
+        'stroke-width': lats[gLat] === 0 ? 0.9 : 0.7,
+        'stroke-dasharray': lats[gLat] === 0 ? '5 5' : '',
+        'vector-effect': 'non-scaling-stroke'
       }));
     }
-    svg.appendChild(gridGroup);
+    for (var wv = 0; wv < OCEAN_WAVES.length; wv++) {
+      var wx = OCEAN_WAVES[wv][0];
+      var wy = OCEAN_WAVES[wv][1];
+      var ww = OCEAN_WAVES[wv][2];
+      decorGroup.appendChild(createSvgEl('path', {
+        d: 'M' + wx + ',' + wy + ' q' + (ww * 0.25) + ',-3.5 ' + (ww * 0.5) + ',0 t' + (ww * 0.5) + ',0',
+        fill: 'none',
+        stroke: 'rgba(255, 255, 255, 0.48)',
+        'stroke-width': 1.2,
+        'stroke-linecap': 'round',
+        'vector-effect': 'non-scaling-stroke'
+      }));
+    }
+    cameraGroup.appendChild(decorGroup);
 
-    // Non-playable base continents (neutral light gray so silhouette is cohesive)
+    // Base non-playable continents (warm muted paper)
     var baseGroup = createSvgEl('g', { class: 'world-map-base-land', 'pointer-events': 'none' });
     for (var b = 0; b < BASE_LANDMASSES.length; b++) {
       baseGroup.appendChild(createSvgEl('path', {
-        d: ringToPath(BASE_LANDMASSES[b]),
-        fill: '#e3e8ef',
-        stroke: '#8b98ab',
-        'stroke-width': 0.8,
-        'stroke-linejoin': 'round'
+        d: ringToSmoothPath(BASE_LANDMASSES[b]),
+        fill: '#e8e2d5',
+        stroke: '#8a939e',
+        'stroke-width': 0.95,
+        'stroke-linejoin': 'round',
+        'stroke-linecap': 'round',
+        'vector-effect': 'non-scaling-stroke'
       }));
     }
     baseGroup.appendChild(createSvgEl('path', {
-      d: ringToPath(ANTARCTICA),
-      fill: '#eef3f8',
-      stroke: '#9aa8bc',
-      'stroke-width': 0.7
+      d: ringToSmoothPath(ANTARCTICA),
+      fill: '#f1f5f9',
+      stroke: '#9eb3c4',
+      'stroke-width': 0.85,
+      'vector-effect': 'non-scaling-stroke'
     }));
-    svg.appendChild(baseGroup);
+    cameraGroup.appendChild(baseGroup);
 
-    // 4. Detail bar & passport grid
+    // 3. Detail bar & 50-country passport grid
     var detailBar = document.createElement('div');
     detailBar.className = 'world-map-detail';
 
@@ -544,25 +656,35 @@
       }
     }
 
-    // 5. Individual 50 Country Polygons (flag-filled when unlocked, monochrome grayscale when locked)
+    // 4. All 50 Country Polygons + Zoom-Adaptive Labels
     var countriesGroup = createSvgEl('g', { class: 'world-map-countries' });
+    var labelsGroup = createSvgEl('g', {
+      id: 'wmLabels',
+      class: 'world-map-labels',
+      opacity: '0',
+      'pointer-events': 'none'
+    });
+    var labelEls = [];
+    var suppressNextClick = false;
 
     for (var c = 0; c < countries.length; c++) {
       (function (country) {
         var unlocked = country.level <= reached;
         var rings = COUNTRY_SHAPES[country.countryCode];
-        var d = rings ? ringsToPath(rings) : fallbackCountryPath(country);
+        var d = rings ? ringsToSmoothPath(rings) : '';
         var fillVal = unlocked
-          ? (flagPatternAvailable[country.countryCode] ? 'url(#wm-flag-' + country.countryCode + ')' : '#ffd24d')
-          : '#d1d8e0';
+          ? (flagPatternAvailable[country.countryCode] ? 'url(#wm-flag-' + country.countryCode + ')' : '#f4cf65')
+          : '#f2ede2';
 
         var path = createSvgEl('path', {
           d: d,
           class: 'world-map-country ' + (unlocked ? 'unlocked' : 'locked'),
           fill: fillVal,
-          stroke: unlocked ? '#1e293b' : '#3b465c',
-          'stroke-width': 0.9,
+          stroke: unlocked ? '#2c3545' : '#6b7280',
+          'stroke-width': unlocked ? 1.4 : 1.05,
           'stroke-linejoin': 'round',
+          'stroke-linecap': 'round',
+          'vector-effect': 'non-scaling-stroke',
           tabindex: '0',
           role: 'button',
           'data-level': country.level,
@@ -575,6 +697,7 @@
         path.appendChild(titleEl);
 
         path.addEventListener('click', function () {
+          if (suppressNextClick) return;
           selectCountry(country);
         });
         path.addEventListener('keydown', function (e) {
@@ -586,30 +709,294 @@
 
         countryEls[country.level] = path;
         countriesGroup.appendChild(path);
+
+        // Subtle country label (revealed cleanly on zoom >= 1.8)
+        var cpt = project(country.lon, country.lat);
+        var lbl = createSvgEl('text', {
+          x: cpt[0],
+          y: cpt[1],
+          'text-anchor': 'middle',
+          'dominant-baseline': 'central',
+          fill: unlocked ? '#1b2434' : '#586274',
+          stroke: 'rgba(255, 252, 245, 0.90)',
+          'stroke-width': '0.9',
+          'paint-order': 'stroke',
+          'font-size': '4.2',
+          'font-weight': unlocked ? '700' : '600',
+          'font-family': 'system-ui, -apple-system, sans-serif'
+        });
+        lbl.textContent = country.name;
+        labelsGroup.appendChild(lbl);
+        labelEls.push(lbl);
       })(countries[c]);
     }
-    svg.appendChild(countriesGroup);
 
-    // Wire Zoom Toggle buttons
-    function setMapView(mode) {
-      var isEurope = mode === 'europe';
-      svg.setAttribute('viewBox', isEurope ? VIEWBOX_EUROPE : VIEWBOX_WORLD);
-      svg.classList.toggle('europe-zoom', isEurope);
-      btnWorld.classList.toggle('active', !isEurope);
-      btnEurope.classList.toggle('active', isEurope);
+    cameraGroup.appendChild(countriesGroup);
+    cameraGroup.appendChild(labelsGroup);
+    svg.appendChild(cameraGroup);
 
-      // Keep border strokes crisp at both zoom levels
-      var strokeW = isEurope ? '0.35' : '0.9';
-      for (var i = 0; i < countries.length; i++) {
-        var el = countryEls[countries[i].level];
-        if (el) el.setAttribute('stroke-width', strokeW);
+    // Subtle compass rose anchored in lower-left corner of the viewport
+    svg.appendChild(buildCompassRose());
+
+    // 5. Silky-Smooth Camera Pan & Zoom Engine (Wheel + 1-finger Drag + 2-finger Pinch + Floating Controls)
+    var cam = { scale: 1, tx: 0, ty: 0 };
+    var animTarget = null;
+    var animRafId = 0;
+
+    function applyCamera() {
+      cameraGroup.setAttribute(
+        'transform',
+        'translate(' + (Math.round(cam.tx * 100) / 100) + ', ' + (Math.round(cam.ty * 100) / 100) + ') scale(' + (Math.round(cam.scale * 1000) / 1000) + ')'
+      );
+      // Smoothly reveal labels when zoomed in >= 1.8x
+      var lblOpacity = cam.scale < 1.8 ? 0 : Math.min(1, (cam.scale - 1.8) / 0.55);
+      labelsGroup.setAttribute('opacity', String(Math.round(lblOpacity * 100) / 100));
+      if (lblOpacity > 0) {
+        var fSize = Math.max(2.1, Math.min(4.8, 10.5 / cam.scale));
+        var sWidth = Math.max(0.45, Math.min(1.1, 2.4 / cam.scale));
+        for (var i = 0; i < labelEls.length; i++) {
+          labelEls[i].setAttribute('font-size', String(Math.round(fSize * 100) / 100));
+          labelEls[i].setAttribute('stroke-width', String(Math.round(sWidth * 100) / 100));
+        }
       }
     }
 
-    btnWorld.addEventListener('click', function () { setMapView('world'); });
-    btnEurope.addEventListener('click', function () { setMapView('europe'); });
+    function stopAnim() {
+      animTarget = null;
+      if (animRafId && typeof global.cancelAnimationFrame === 'function') {
+        global.cancelAnimationFrame(animRafId);
+        animRafId = 0;
+      }
+    }
+
+    function animateTo(targetScale, targetTx, targetTy) {
+      var clamped = clampCamera(targetScale, targetTx, targetTy);
+      if (typeof global.requestAnimationFrame !== 'function') {
+        cam = clamped;
+        applyCamera();
+        return;
+      }
+      animTarget = clamped;
+      if (animRafId) return;
+      function step() {
+        if (!animTarget) { animRafId = 0; return; }
+        var ease = 0.24;
+        cam.scale += (animTarget.scale - cam.scale) * ease;
+        cam.tx += (animTarget.tx - cam.tx) * ease;
+        cam.ty += (animTarget.ty - cam.ty) * ease;
+        var done =
+          Math.abs(animTarget.scale - cam.scale) < 0.004 &&
+          Math.abs(animTarget.tx - cam.tx) < 0.3 &&
+          Math.abs(animTarget.ty - cam.ty) < 0.3;
+        if (done) {
+          cam.scale = animTarget.scale;
+          cam.tx = animTarget.tx;
+          cam.ty = animTarget.ty;
+          animTarget = null;
+          animRafId = 0;
+          applyCamera();
+          return;
+        }
+        applyCamera();
+        animRafId = global.requestAnimationFrame(step);
+      }
+      animRafId = global.requestAnimationFrame(step);
+    }
+
+    function clientToSvg(clientX, clientY) {
+      if (typeof svg.getBoundingClientRect !== 'function') {
+        return [MAP_W * 0.5, MAP_H * 0.5];
+      }
+      var rect = svg.getBoundingClientRect();
+      if (!rect || rect.width <= 0 || rect.height <= 0) {
+        return [MAP_W * 0.5, MAP_H * 0.5];
+      }
+      return [
+        ((clientX - rect.left) / rect.width) * MAP_W,
+        ((clientY - rect.top) / rect.height) * MAP_H
+      ];
+    }
+
+    function zoomAtPoint(newScale, svgX, svgY, smooth) {
+      var clampedScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, newScale));
+      var worldX = (svgX - cam.tx) / cam.scale;
+      var worldY = (svgY - cam.ty) / cam.scale;
+      var nextTx = svgX - worldX * clampedScale;
+      var nextTy = svgY - worldY * clampedScale;
+      if (smooth) {
+        animateTo(clampedScale, nextTx, nextTy);
+      } else {
+        stopAnim();
+        cam = clampCamera(clampedScale, nextTx, nextTy);
+        applyCamera();
+      }
+    }
+
+    // Mouse wheel zoom toward exact pointer position
+    svg.addEventListener('wheel', function (e) {
+      if (typeof e.preventDefault === 'function') e.preventDefault();
+      var pt = clientToSvg(e.clientX, e.clientY);
+      var delta = typeof e.deltaY === 'number' ? e.deltaY : 0;
+      var factor = Math.exp(-delta * 0.0018);
+      zoomAtPoint(cam.scale * factor, pt[0], pt[1], false);
+    }, { passive: false });
+
+    // Pointer events: 1-finger/mouse drag pan + 2-finger pinch zoom
+    var activePointers = {};
+    var pointerCount = 0;
+    var dragStartClient = null;
+    var dragLastSvg = null;
+    var dragMoved = false;
+    var pinchLastDist = 0;
+    var pinchLastMid = null;
+
+    function getPointerList() {
+      var ids = Object.keys(activePointers);
+      var list = [];
+      for (var i = 0; i < ids.length; i++) list.push(activePointers[ids[i]]);
+      return list;
+    }
+
+    svg.addEventListener('pointerdown', function (e) {
+      if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+      stopAnim();
+      var pid = e.pointerId !== undefined ? e.pointerId : 1;
+      activePointers[pid] = { id: pid, x: e.clientX || 0, y: e.clientY || 0 };
+      pointerCount = Object.keys(activePointers).length;
+      if (typeof svg.setPointerCapture === 'function' && e.pointerId !== undefined) {
+        try { svg.setPointerCapture(e.pointerId); } catch (err) {}
+      }
+
+      if (pointerCount === 1) {
+        dragStartClient = { x: e.clientX || 0, y: e.clientY || 0 };
+        dragLastSvg = clientToSvg(e.clientX || 0, e.clientY || 0);
+        dragMoved = false;
+        svgWrap.classList.add('dragging');
+      } else if (pointerCount === 2) {
+        var pts = getPointerList();
+        var p0 = clientToSvg(pts[0].x, pts[0].y);
+        var p1 = clientToSvg(pts[1].x, pts[1].y);
+        pinchLastDist = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+        pinchLastMid = [(p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5];
+        dragMoved = true;
+      }
+    });
+
+    svg.addEventListener('pointermove', function (e) {
+      var pid = e.pointerId !== undefined ? e.pointerId : 1;
+      if (!activePointers[pid]) return;
+      activePointers[pid].x = e.clientX || 0;
+      activePointers[pid].y = e.clientY || 0;
+
+      if (pointerCount === 1 && dragLastSvg) {
+        var dxClient = (e.clientX || 0) - dragStartClient.x;
+        var dyClient = (e.clientY || 0) - dragStartClient.y;
+        if (!dragMoved && Math.hypot(dxClient, dyClient) > 6) {
+          dragMoved = true;
+        }
+        if (dragMoved) {
+          var curSvg = clientToSvg(e.clientX || 0, e.clientY || 0);
+          var dx = curSvg[0] - dragLastSvg[0];
+          var dy = curSvg[1] - dragLastSvg[1];
+          dragLastSvg = curSvg;
+          cam = clampCamera(cam.scale, cam.tx + dx, cam.ty + dy);
+          applyCamera();
+        }
+      } else if (pointerCount >= 2) {
+        var pts = getPointerList();
+        var p0 = clientToSvg(pts[0].x, pts[0].y);
+        var p1 = clientToSvg(pts[1].x, pts[1].y);
+        var dist = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+        var mid = [(p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5];
+
+        if (pinchLastDist > 2 && pinchLastMid) {
+          var ratio = dist / pinchLastDist;
+          var newScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, cam.scale * ratio));
+          var worldX = (pinchLastMid[0] - cam.tx) / cam.scale;
+          var worldY = (pinchLastMid[1] - cam.ty) / cam.scale;
+          var nextTx = mid[0] - worldX * newScale;
+          var nextTy = mid[1] - worldY * newScale;
+          cam = clampCamera(newScale, nextTx, nextTy);
+          applyCamera();
+        }
+        pinchLastDist = dist;
+        pinchLastMid = mid;
+      }
+    });
+
+    function onPointerEnd(e) {
+      var pid = e.pointerId !== undefined ? e.pointerId : 1;
+      if (activePointers[pid]) {
+        delete activePointers[pid];
+      }
+      pointerCount = Object.keys(activePointers).length;
+      if (pointerCount === 0) {
+        svgWrap.classList.remove('dragging');
+        if (dragMoved) {
+          suppressNextClick = true;
+          if (typeof global.setTimeout === 'function') {
+            global.setTimeout(function () { suppressNextClick = false; }, 60);
+          } else {
+            suppressNextClick = false;
+          }
+        }
+        dragStartClient = null;
+        dragLastSvg = null;
+        pinchLastDist = 0;
+        pinchLastMid = null;
+      } else if (pointerCount === 1) {
+        var remaining = getPointerList()[0];
+        dragStartClient = { x: remaining.x, y: remaining.y };
+        dragLastSvg = clientToSvg(remaining.x, remaining.y);
+      }
+    }
+
+    svg.addEventListener('pointerup', onPointerEnd);
+    svg.addEventListener('pointercancel', onPointerEnd);
+
+    // Floating zoom & view toolbar inside map viewport
+    var zoomBar = document.createElement('div');
+    zoomBar.className = 'map-zoom-controls';
+
+    function makeZoomBtn(label, action, title) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'map-zoom-btn';
+      btn.setAttribute('data-action', action);
+      btn.setAttribute('aria-label', title);
+      btn.title = title;
+      btn.textContent = label;
+      return btn;
+    }
+
+    var btnIn = makeZoomBtn('+', 'zoom-in', 'Přiblížit');
+    var btnOut = makeZoomBtn('−', 'zoom-out', 'Oddálit');
+    var btnWorld = makeZoomBtn('↺ Celý svět', 'world', 'Zobrazit celý svět');
+    var btnEurope = makeZoomBtn('🇪🇺 Evropa', 'europe', 'Přiblížit na Evropu');
+
+    btnIn.addEventListener('click', function () {
+      zoomAtPoint(cam.scale * 1.45, MAP_W * 0.5, MAP_H * 0.5, true);
+    });
+    btnOut.addEventListener('click', function () {
+      zoomAtPoint(cam.scale / 1.45, MAP_W * 0.5, MAP_H * 0.5, true);
+    });
+    btnWorld.addEventListener('click', function () {
+      animateTo(1, 0, 0);
+    });
+    btnEurope.addEventListener('click', function () {
+      // Smoothly zoom right into Europe (centered near lon 14, lat 50)
+      var euScale = 4.2;
+      var euCenter = project(14, 50);
+      animateTo(euScale, MAP_W * 0.5 - euCenter[0] * euScale, MAP_H * 0.5 - euCenter[1] * euScale);
+    });
+
+    zoomBar.appendChild(btnIn);
+    zoomBar.appendChild(btnOut);
+    zoomBar.appendChild(btnWorld);
+    zoomBar.appendChild(btnEurope);
 
     svgWrap.appendChild(svg);
+    svgWrap.appendChild(zoomBar);
     wrap.appendChild(svgWrap);
     wrap.appendChild(detailBar);
 

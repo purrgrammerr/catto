@@ -1801,3 +1801,99 @@ kbd {
   stroke-width: 1.6;
   filter: brightness(1.12);
 }
+
+
+/* ============================================================
+   Tomcat Choice Modal & Modern Illustrated Pan/Zoom Atlas CSS
+   ============================================================ */
+.tomcat-choice-card {
+  width: min(100%, 420px);
+}
+
+.tomcat-remember {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.tomcat-remember input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* Modern Illustrated Interactive Map Viewport */
+.world-map-stage {
+  position: relative;
+  touch-action: none;
+  cursor: grab;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #a8d4ea;
+  border: 2px solid #5a7fa3;
+  box-shadow:
+    inset 0 0 22px rgba(20, 48, 74, 0.25),
+    0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.world-map-stage.dragging {
+  cursor: grabbing;
+}
+
+.map-zoom-controls {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  z-index: 5;
+}
+
+.map-zoom-btn {
+  padding: 5px 9px;
+  min-width: 30px;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  font-weight: 700;
+  color: #1c2838;
+  background: rgba(250, 247, 240, 0.92);
+  border: 2px solid #4c6482;
+  border-radius: 6px;
+  box-shadow: 0 2px 6px rgba(15, 25, 42, 0.25);
+  cursor: pointer;
+  transition: background 0.12s ease, transform 0.08s ease;
+}
+
+.map-zoom-btn:hover {
+  background: #ffffff;
+}
+
+.map-zoom-btn:active {
+  transform: translateY(1px);
+}
+
+.world-map-country.locked:hover,
+.world-map-country.locked:focus-visible {
+  fill: #e6decb;
+}
+
+@media (max-width: 780px) {
+  .map-zoom-controls {
+    top: 6px;
+    right: 6px;
+    gap: 4px;
+  }
+
+  .map-zoom-btn {
+    padding: 4px 7px;
+    font-size: 11px;
+  }
+}

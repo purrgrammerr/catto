@@ -475,6 +475,7 @@
       pawCoins: 0,
       skin: 'ginger',
       accessory: 'none',
+      tomcatPreference: 'ask',
       ownedSkins: ['ginger', 'black'],
       ownedAccessories: ['none', 'bow'],
       upgrades: {
@@ -570,6 +571,13 @@
       }
     }
     st.accessory = (typeof raw.accessory === 'string' && hasItem(st.ownedAccessories, raw.accessory)) ? raw.accessory : 'none';
+
+    // Tomcat companion preference ('ask' | 'always_yes' | 'always_no')
+    st.tomcatPreference = (
+      raw.tomcatPreference === 'always_yes' ||
+      raw.tomcatPreference === 'always_no' ||
+      raw.tomcatPreference === 'ask'
+    ) ? raw.tomcatPreference : 'ask';
 
     // Upgrades
     if (raw.upgrades && typeof raw.upgrades === 'object') {
@@ -1006,6 +1014,19 @@
     };
   }
 
+  function getTomcatPreference() {
+    return state.tomcatPreference || 'ask';
+  }
+
+  function setTomcatPreference(pref) {
+    if (pref !== 'ask' && pref !== 'always_yes' && pref !== 'always_no') {
+      return { ok: false, reason: 'Neplatná volba' };
+    }
+    state.tomcatPreference = pref;
+    saveState(state);
+    return { ok: true, tomcatPreference: state.tomcatPreference };
+  }
+
   function getState() {
     var achievements = [];
     for (var i = 0; i < ACHIEVEMENT_DEFS.length; i++) {
@@ -1057,6 +1078,7 @@
       pawCoins: state.pawCoins,
       skin: state.skin,
       accessory: state.accessory,
+      tomcatPreference: state.tomcatPreference || 'ask',
       ownedSkins: state.ownedSkins.slice(),
       ownedAccessories: state.ownedAccessories.slice(),
       upgrades: {
@@ -1098,6 +1120,8 @@
     buyOrEquipAccessory: buyOrEquipAccessory,
     buyUpgrade: buyUpgrade,
     recordEvent: recordEvent,
-    finishRun: finishRun
+    finishRun: finishRun,
+    getTomcatPreference: getTomcatPreference,
+    setTomcatPreference: setTomcatPreference
   };
 })(typeof window !== 'undefined' ? window : globalThis);

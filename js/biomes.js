@@ -494,13 +494,13 @@
 
   function drawCountryFlags(ctx, w, groundY, scrollX, code, time) {
     if (!code || code === 'SPACE') return;
-    var period = 430;
+    var period = 460;
     var start = Math.floor((scrollX * 0.28) / period) - 1;
     var count = Math.ceil(w / period) + 3;
     for (var i = start; i < start + count; i++) {
-      var fx = Math.floor(i * period - scrollX * 0.28) + 120;
+      var fx = Math.floor(i * period - scrollX * 0.28) + 210;
       if (fx < -70 || fx > w + 30) continue;
-      drawWavingFlag(ctx, fx, groundY - 82, 48, 32, code, time + i * 0.9);
+      drawWavingFlag(ctx, fx, groundY - 86, 48, 32, code, time + i * 0.9);
     }
   }
 
@@ -542,7 +542,7 @@
   }
 
   function drawCountryVignette(ctx, w, groundY, scrollX, code, time) {
-    var period = 360;
+    var period = 440;
     var start = Math.floor((scrollX * 0.34) / period) - 1;
     var count = Math.ceil(w / period) + 3;
 
@@ -1582,7 +1582,7 @@
   // 50 UNIQUE WORLD COUNTRIES (Levels 1-50) + Level 51 Cosmic Galaxy Finale
   // =========================================================================
   var COUNTRY_SPECS = [
-    { code: 'CZ', name: 'Česko', subtitle: 'Praha, most a pivo na pařezu', lat: 50.08, lon: 14.44, isMountain: false, style: 'meadow', landmark: 'prague', sky: [[0,'#46b8ff'],[0.6,'#92e2ff'],[1,'#dcf7c8']], sun: 'sun', gObs: ['bush','box','fence'], aObs: [], accent: '#4cc938' },
+    { code: 'CZ', name: 'Česko', subtitle: 'Pražské věže a zelené louky', lat: 50.08, lon: 14.44, isMountain: false, style: 'meadow', landmark: 'prague', sky: [[0,'#46b8ff'],[0.6,'#92e2ff'],[1,'#dcf7c8']], sun: 'sun', gObs: ['bush','box','fence'], aObs: [], accent: '#4cc938' },
     { code: 'SK', name: 'Slovensko', subtitle: 'Vysoké Tatry a koliba', lat: 49.16, lon: 20.13, isMountain: true, style: 'snow', landmark: 'tatras', sky: [[0,'#2b7cd3'],[0.6,'#7dc6f5'],[1,'#e0f4ff']], sun: 'sun', gObs: ['snowdrift','rock','stump'], aObs: ['bird'], accent: '#56c2ff' },
     { code: 'IT', name: 'Itálie', subtitle: 'Řím, Pisa a Toskánsko', lat: 41.90, lon: 12.50, isMountain: false, style: 'meadow', landmark: 'rome', sky: [[0,'#47a8ff'],[0.55,'#ffd28c'],[1,'#fff0c4']], sun: 'sun', gObs: ['bush','fence','box'], aObs: ['bird'], accent: '#45b864' },
     { code: 'FR', name: 'Francie', subtitle: 'Paříž a kavárny', lat: 48.86, lon: 2.35, isMountain: false, style: 'city', landmark: 'paris', sky: [[0,'#3b4b8c'],[0.55,'#b86b8a'],[1,'#ffbe8c']], sun: 'sunset', gObs: ['trashcan','hydrant','box'], aObs: ['bird','plane'], accent: '#ff7a99' },
@@ -1651,8 +1651,9 @@
         var groundY = h - GROUND_HEIGHT;
         drawSky(ctx, w, groundY, spec.sky, spec.sun, time);
         drawLandmark(ctx, w, groundY, scrollX, spec.landmark, time);
-        drawCountryFlags(ctx, w, groundY, scrollX, spec.code, time);
         drawCountryVignette(ctx, w, groundY, scrollX, spec.code, time);
+        // Always draw waving national flag LAST so nothing ever overlaps it!
+        drawCountryFlags(ctx, w, groundY, scrollX, spec.code, time);
       },
       drawGround: function (ctx, w, h, scrollX) {
         drawThemedGround(ctx, w, h, scrollX, spec.style);

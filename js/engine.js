@@ -174,7 +174,7 @@
     this.surfTargetY = 240;
     this.easterEggCooldown = 0;
     this.nextEasterEggHigh = true;
-    this.reunion = { active: false, timer: 0, duration: 4.2, approachDuration: 2.35, startHouseX: 0, houseX: 0, tomcatX: 0, bonusAwarded: false };
+    this.reunion = { active: false, timer: 0, duration: 4.2, approachDuration: 2.35, startHouseX: 0, houseX: 0, tomcatX: 0, bonusAwarded: false, choiceHandled: false, awaitingChoice: false, chosenWithTomcat: true };
     this.lastObstacleWasAerial = false;
 
     this.syncAppearanceFromMeta();
@@ -369,7 +369,7 @@
     this.surfTargetY = 240;
     this.easterEggCooldown = 0;
     this.nextEasterEggHigh = true;
-    this.reunion = { active: false, timer: 0, duration: 2.6, houseX: 0, tomcatX: 0, bonusAwarded: false };
+    this.reunion = { active: false, timer: 0, duration: 4.2, approachDuration: 2.35, startHouseX: 0, houseX: 0, tomcatX: 0, bonusAwarded: false, choiceHandled: false, awaitingChoice: false, chosenWithTomcat: true };
     this.lastObstacleWasAerial = false;
     this.syncAppearanceFromMeta();
     this.speechBubble = { text: '', timer: 0 };
@@ -609,7 +609,7 @@
   };
 
   GameEngine.prototype.startTomcatReunion = function () {
-    // Clear EVERYTHING so ONLY the calm landscape, Cat House, and Tomcat are on screen!
+    // Clear EVERYTHING including ALL mini-modes so the Cat House Reunion is ALWAYS 100% visible!
     this.obstacles = [];
     this.mice = [];
     this.platforms = [];
@@ -617,9 +617,20 @@
     this.burrows = [];
     this.powerups = [];
     this.butterflies = [];
+    this.skiItems = [];
+    this.skiObstacles = [];
+    this.balloonItems = [];
+    this.balloonObstacles = [];
+    this.surfItems = [];
+    this.surfObstacles = [];
+    this.skiTimer = 0;
+    this.surfTimer = 0;
+    this.balloonTimer = 0;
     this.undergroundTimer = 0;
     this.butterflyCarryTimer = 0;
     this.feverTimer = 0;
+    this.skiSteerUp = false;
+    this.skiSteerDown = false;
     this.cat.invulnTimer = 4.6;
 
     var groundY = this.getGroundY();
@@ -637,18 +648,34 @@
     this.reunion.houseX = this.reunion.startHouseX;
     this.reunion.tomcatX = this.reunion.houseX + 26;
     this.reunion.bonusAwarded = false;
+    this.reunion.choiceHandled = false;
+    this.reunion.awaitingChoice = false;
+    this.reunion.chosenWithTomcat = true;
     this.notifyHUD();
   };
 
-  GameEngine.prototype.completeTomcatReunion = function () {
+  GameEngine.prototype.resolveTomcatChoice = function (withTomcat, rememberChoice) {
+    if (!this.reunion.active) return;
+    if (rememberChoice && this.meta && typeof this.meta.setTomcatPreference === 'function') {
+      this.meta.setTomcatPreference(withTomcat ? 'always_yes' : 'always_no');
+    }
+    this.reunion.awaitingChoice = false;
+    this.reunion.choiceHandled = true;
+    this.reunion.chosenWithTomcat = !!withTomcat;
+    this.completeTomcatReunion(!!withTomcat);
+  };
+
+  GameEngine.prototype.completeTomcatReunion = function (withTomcat) {
+    var join = (withTomcat === undefined) ? true : !!withTomcat;
     this.reunion.active = false;
+    this.reunion.awaitingChoice = false;
     this.prevConfig = this.config;
     this.biomeSplitX = this.width;
     this.level = 6;
     this.miceCollected = 0;
     this.config = this.getSafeConfig(this.level);
 
-    this.tomcat.active = true;
+    this.tomcat.active = join;
     this.tomcat.x = this.cat.x - 62;
     this.tomcat.y = this.cat.y;
     this.tomcat.vy = 0;
@@ -661,7 +688,12 @@
     this.mouseTimer = 1.0;
     this.routeTimer = 3.4;
 
-    this.showLevelBanner(this.config.level, this.config.name, 'Od teď běžíte společnou trasu!', 1.8);
+    this.showLevelBanner(
+      this.config.level,
+      this.config.name,
+      join ? 'Od teď běžíte společnou trasu!' : 'Kočička pokračuje sama za dobrodružstvím!',
+      1.8
+    );
     this.recordMetaEvent('level', this.level);
     if (this.audio && typeof this.audio.setMusicLevel === 'function') {
       this.audio.setMusicLevel(this.level);
@@ -1699,6 +1731,13 @@
 
     // Special Cozy Cat House Reunion Cutscene update (Level 5 -> Level 6)
     if (this.reunion.active) {
+      if (this.reunion.awaitingChoice) {
+        this.currentSpeed = 0;
+        this.updateParticles(dt);
+        this.updateFloatingTexts(dt);
+        return;
+      }
+
       this.reunion.timer += dt;
       var rGroundY = this.getGroundY();
       this.cat.y = rGroundY - this.cat.h;
@@ -1730,7 +1769,7 @@
           this.showLevelBanner(
             5,
             'Setkání v domečku!',
-            'Od teď běžíte spolu! (+500 bodů)',
+            'Potkali jste se u domečku! (+500 bodů)',
             1.8
           );
           this.addFloatingText(this.cat.x + 42, this.cat.y - 24, '+500 ★', '#ffd95a', 1.5);
@@ -1743,6 +1782,27 @@
             }
           }
         }
+
+        // Interactive Tomcat Choice at the heart moment (appDur + 1.0s)
+        if (this.reunion.timer >= appDur + 1.0 && !this.reunion.choiceHandled) {
+          var pref = (this.meta && typeof this.meta.getTomcatPreference === 'function')
+            ? this.meta.getTomcatPreference()
+            : 'ask';
+          if (pref === 'always_yes') {
+            this.reunion.choiceHandled = true;
+            this.reunion.chosenWithTomcat = true;
+          } else if (pref === 'always_no') {
+            this.reunion.choiceHandled = true;
+            this.reunion.chosenWithTomcat = false;
+          } else {
+            this.reunion.awaitingChoice = true;
+            if (this.callbacks && typeof this.callbacks.onTomcatChoice === 'function') {
+              this.callbacks.onTomcatChoice();
+            }
+            this.notifyHUD();
+            return;
+          }
+        }
       }
 
       if (this.levelBannerTimer > 0) this.levelBannerTimer = Math.max(0, this.levelBannerTimer - dt);
@@ -1751,7 +1811,7 @@
       this.notifyHUD();
 
       if (this.reunion.timer >= this.reunion.duration) {
-        this.completeTomcatReunion();
+        this.completeTomcatReunion(this.reunion.chosenWithTomcat);
       }
       return;
     }
@@ -2970,7 +3030,7 @@
     }
 
     // 0. Special Secret Alpine Skiing Easter Egg Scene!
-    if (this.skiTimer > 0) {
+    if (!this.reunion.active && this.skiTimer > 0) {
       if (this.sprites && typeof this.sprites.drawSkiSlopeScene === 'function') {
         this.sprites.drawSkiSlopeScene(ctx, w, h, this.scrollX, this.time);
       } else {
@@ -3028,7 +3088,7 @@
     }
 
     // 0b. Special Secret Turkey Hot Air Balloon Easter Egg Scene!
-    if (this.balloonTimer > 0) {
+    if (!this.reunion.active && this.balloonTimer > 0) {
       if (this.sprites && typeof this.sprites.drawBalloonSkyScene === 'function') {
         this.sprites.drawBalloonSkyScene(ctx, w, h, this.scrollX, this.time);
       } else {
@@ -3092,7 +3152,7 @@
     }
 
     // 0c. Special Secret Coastal Ocean Surfing Easter Egg Scene!
-    if (this.surfTimer > 0) {
+    if (!this.reunion.active && this.surfTimer > 0) {
       if (this.sprites && typeof this.sprites.drawSurfOceanScene === 'function') {
         this.sprites.drawSurfOceanScene(ctx, w, h, this.scrollX, this.time);
       } else {
@@ -3593,6 +3653,7 @@
       lastRunReward: this.lastRunReward,
       tomcatActive: this.tomcat.active,
       reunionActive: this.reunion.active,
+      awaitingTomcatChoice: !!this.reunion.awaitingChoice,
       undergroundActive: this.undergroundTimer > 0,
       undergroundStyle: this.undergroundStyle,
       undergroundTimer: this.undergroundTimer,

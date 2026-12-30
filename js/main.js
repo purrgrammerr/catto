@@ -63,6 +63,11 @@
     var btnOpenMapOver = document.getElementById('btnOpenMapOver');
     var btnCloseMap = document.getElementById('btnCloseMap');
 
+    var overlayTomcatChoice = document.getElementById('overlayTomcatChoice');
+    var btnTomcatYes = document.getElementById('btnTomcatYes');
+    var btnTomcatNo = document.getElementById('btnTomcatNo');
+    var chkTomcatRemember = document.getElementById('chkTomcatRemember');
+
     var startCoins = document.getElementById('startCoins');
     var startNudge = document.getElementById('startNudge');
     var startBestWrap = document.getElementById('startBestWrap');
@@ -266,6 +271,9 @@
       overlayStart.classList.toggle('hidden', st.state !== 'start' || shopOpen || mapOpen);
       overlayPause.classList.toggle('hidden', st.state !== 'paused');
       overlayGameOver.classList.toggle('hidden', st.state !== 'gameover' || shopOpen || mapOpen);
+      if (overlayTomcatChoice && st.state !== 'playing') {
+        overlayTomcatChoice.classList.add('hidden');
+      }
 
       pauseIcon.textContent = st.state === 'paused' ? '▶' : '❚❚';
       btnPause.disabled = (st.state === 'start' || st.state === 'gameover');
@@ -700,10 +708,39 @@
       btnCloseShop.addEventListener('click', closeShop);
     }
 
+    function showTomcatChoiceModal() {
+      if (!overlayTomcatChoice) return;
+      if (chkTomcatRemember) chkTomcatRemember.checked = false;
+      overlayTomcatChoice.classList.remove('hidden');
+    }
+
+    if (btnTomcatYes) {
+      btnTomcatYes.addEventListener('click', function () {
+        if (window.Catto.Audio) { window.Catto.Audio.unlock(); window.Catto.Audio.playClick(); }
+        if (overlayTomcatChoice) overlayTomcatChoice.classList.add('hidden');
+        var remember = chkTomcatRemember ? !!chkTomcatRemember.checked : false;
+        if (typeof game.resolveTomcatChoice === 'function') {
+          game.resolveTomcatChoice(true, remember);
+        }
+      });
+    }
+
+    if (btnTomcatNo) {
+      btnTomcatNo.addEventListener('click', function () {
+        if (window.Catto.Audio) { window.Catto.Audio.unlock(); window.Catto.Audio.playClick(); }
+        if (overlayTomcatChoice) overlayTomcatChoice.classList.add('hidden');
+        var remember = chkTomcatRemember ? !!chkTomcatRemember.checked : false;
+        if (typeof game.resolveTomcatChoice === 'function') {
+          game.resolveTomcatChoice(false, remember);
+        }
+      });
+    }
+
     var game = new window.Catto.GameEngine(canvas, {
       onHUDUpdate: onHUDUpdate,
       onStateChange: onStateChange,
-      onToast: enqueueToast
+      onToast: enqueueToast,
+      onTomcatChoice: showTomcatChoiceModal
     });
 
     // Expose instance for debugging and verification
