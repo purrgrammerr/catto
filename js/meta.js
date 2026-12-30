@@ -11,22 +11,22 @@
   var SKINS = [
     { id: 'ginger', label: 'Zrzka', cost: 0, desc: 'Klasická zrzavá šampionka' },
     { id: 'black', label: 'Černá', cost: 0, desc: 'Tajemná noční kočička' },
-    { id: 'white', label: 'Bílá', cost: 80, desc: 'Sněhová princezna' },
-    { id: 'calico', label: 'Tříbarevná', cost: 150, desc: 'Kočička pro štěstí' },
-    { id: 'siamese', label: 'Siamská', cost: 240, desc: 'Elegantní rychlonožka' },
-    { id: 'sakura', label: 'Růžová', cost: 340, desc: 'Kouzelná sakura kočička' },
-    { id: 'cosmic', label: 'Vesmírná', cost: 480, desc: 'Hvězdná tulácká srst' },
-    { id: 'golden', label: 'Zlatá legenda', cost: 700, desc: 'Vzácný zlatý kožíšek' }
+    { id: 'white', label: 'Bílá', cost: 140, desc: 'Sněhová princezna' },
+    { id: 'calico', label: 'Tříbarevná', cost: 260, desc: 'Kočička pro štěstí' },
+    { id: 'siamese', label: 'Siamská', cost: 420, desc: 'Elegantní rychlonožka' },
+    { id: 'sakura', label: 'Růžová', cost: 620, desc: 'Kouzelná sakura kočička' },
+    { id: 'cosmic', label: 'Vesmírná', cost: 880, desc: 'Hvězdná tulácká srst' },
+    { id: 'golden', label: 'Zlatá legenda', cost: 1250, desc: 'Vzácný zlatý kožíšek' }
   ];
 
   var ACCESSORIES = [
     { id: 'none', label: 'Bez', cost: 0, desc: 'Čistý přírodní styl' },
     { id: 'bow', label: 'Mašlička', cost: 0, desc: 'Roztomilá mašlička' },
-    { id: 'crown', label: 'Korunka', cost: 100, desc: 'Královská korunka' },
-    { id: 'hat', label: 'Klobouček', cost: 180, desc: 'Stylový klobouček' },
-    { id: 'glasses', label: 'Brýle', cost: 260, desc: 'Cool sluneční brýle' },
-    { id: 'scarf', label: 'Šála', cost: 340, desc: 'Hřejivá šála do větru' },
-    { id: 'star', label: 'Hvězdička', cost: 450, desc: 'Zářící hvězdička štěstí' }
+    { id: 'crown', label: 'Korunka', cost: 160, desc: 'Královská korunka' },
+    { id: 'hat', label: 'Klobouček', cost: 300, desc: 'Stylový klobouček' },
+    { id: 'glasses', label: 'Brýle', cost: 460, desc: 'Cool sluneční brýle' },
+    { id: 'scarf', label: 'Šála', cost: 650, desc: 'Hřejivá šála do větru' },
+    { id: 'star', label: 'Hvězdička', cost: 900, desc: 'Zářící hvězdička štěstí' }
   ];
 
   var UPGRADES = [
@@ -35,28 +35,28 @@
       label: 'Magnet na myšky',
       desc: 'Prodlužuje trvání a zvětšuje dosah magnetu',
       maxLevel: 5,
-      costs: [80, 150, 240, 360, 520]
+      costs: [140, 260, 420, 650, 950]
     },
     {
       id: 'luck',
       label: 'Kočičí štěstí',
       desc: 'Více zlatých myšek a častější bonusy',
       maxLevel: 5,
-      costs: [90, 160, 260, 390, 550]
+      costs: [150, 280, 450, 700, 1000]
     },
     {
       id: 'combo',
       label: 'Mňau kombo',
       desc: 'Delší čas na kombo a rychlejší Mňau Rush',
       maxLevel: 5,
-      costs: [80, 150, 250, 380, 540]
+      costs: [140, 260, 430, 660, 960]
     },
     {
       id: 'starter',
       label: 'Startovní výbava',
       desc: 'Štít na startu a více Tlapek z každého běhu',
       maxLevel: 3,
-      costs: [160, 320, 550]
+      costs: [280, 560, 950]
     }
   ];
 
@@ -228,7 +228,7 @@
     }
   ];
 
-  // 8 Czech achievements (one-time rewards, 15-60 pawCoins)
+  // 10 Czech achievements (one-time rewards, 15-65 pawCoins)
   var ACHIEVEMENT_DEFS = [
     {
       id: 'first_steps',
@@ -293,6 +293,22 @@
       reward: 60,
       target: 3000,
       getProgress: function (st) { return st.stats.bestScore; }
+    },
+    {
+      id: 'alpine_skier',
+      title: 'Alpský lyžař',
+      desc: 'Vyzkoušej tajné lyžování v horách',
+      reward: 35,
+      target: 1,
+      getProgress: function (st) { return st.stats.totalSkiRuns; }
+    },
+    {
+      id: 'world_traveler',
+      title: 'Cestovatel kolem světa',
+      desc: 'Doběhni alespoň do 10. země',
+      reward: 65,
+      target: 10,
+      getProgress: function (st) { return st.stats.bestLevel; }
     }
   ];
 
@@ -375,7 +391,7 @@
     if (target > tpl.maxTarget) target = tpl.maxTarget;
     var reward = tpl.baseReward + tier * tpl.rewardStep;
     if (reward < 10) reward = 10;
-    if (reward > 45) reward = 45;
+    if (reward > 35) reward = 35;
 
     return {
       id: tpl.templateId + '_' + (missionUidCounter++),
@@ -462,6 +478,7 @@
         totalNearMisses: 0,
         totalFevers: 0,
         totalReunions: 0,
+        totalSkiRuns: 0,
         bestCombo: 0,
         bestLevel: 1,
         bestScore: 0,
@@ -588,7 +605,7 @@
             title: item.title,
             target: clampInt(item.target, 1),
             progress: clampInt(item.progress, 0, clampInt(item.target, 1)),
-            reward: clampInt(item.reward, 35, 120)
+            reward: clampInt(item.reward, 10, 35)
           });
         }
       }
@@ -815,6 +832,10 @@
         state.stats.totalReunions += amount;
         changed = true;
         break;
+      case 'ski':
+        state.stats.totalSkiRuns += amount;
+        changed = true;
+        break;
       case 'combo':
         if (amount > state.stats.bestCombo) {
           state.stats.bestCombo = amount;
@@ -862,7 +883,7 @@
     var maxCombo = clampInt(summary.maxCombo, 0);
 
     var bonuses = getUpgradeBonuses();
-    var baseCoins = Math.max(1, Math.floor(score / 140) + Math.floor(totalMice / 4));
+    var baseCoins = Math.max(1, Math.floor(score / 160) + Math.floor(totalMice / 5));
     var earnedCoins = Math.max(1, Math.round(baseCoins * bonuses.coinMult));
 
     state.pawCoins += earnedCoins;
@@ -1039,6 +1060,7 @@
         totalNearMisses: state.stats.totalNearMisses,
         totalFevers: state.stats.totalFevers,
         totalReunions: state.stats.totalReunions,
+        totalSkiRuns: state.stats.totalSkiRuns,
         bestCombo: state.stats.bestCombo,
         bestLevel: state.stats.bestLevel,
         bestScore: state.stats.bestScore,

@@ -1546,6 +1546,402 @@
     ctx.restore();
   }
 
+  // =========================================================================
+  // SECRET ALPINE SKIING EASTER EGG SPRITES & SHOP PREVIEW RENDERER
+  // =========================================================================
+  var SKI_ITEM_PALETTE = {
+    'K': '#18243d', // dark navy outline
+    'R': '#ff4757', // bright alpine red ski
+    'L': '#ff8a95', // red highlight
+    'B': '#38b6ff', // ice blue ski
+    'C': '#99e6ff', // cyan highlight
+    'W': '#ffffff', // white tip / grip
+    'G': '#ffd93d', // gold binding
+    'S': '#7f8fa6'  // pole shaft
+  };
+
+  var SKI_ITEM_MATRIX = [
+    '.KK..........KK.',
+    'KWWK........KWWK',
+    '.KLRK......KCBK.',
+    '..KLRK....KCBK..',
+    '...KLRK..KCBK...',
+    '....KLRKKCBK....',
+    '.....KGGGK......',
+    '....KCBKKLRK....',
+    '...KCBK..KLRK...',
+    '..KCBK....KLRK..',
+    '.KCBK.K..K.KLRK.',
+    'KSSK..KWWK..KSSK',
+    '.KK....KK....KK.'
+  ];
+
+  function drawSkiItem(ctx, x, y, w, h, animTime) {
+    var t = animTime || 0;
+    var sprite = buildOutlinedSpriteCanvas('ski_item_out', SKI_ITEM_MATRIX, SKI_ITEM_PALETTE, '#d9f8ff');
+    var padX = Math.max(1, Math.round(w / 16));
+    var padY = Math.max(1, Math.round(h / 13));
+    drawCached(ctx, sprite, x - padX, y - padY, w + padX * 2, h + padY * 2);
+
+    // 2 tiny frosty sparkle pixels
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    var px = Math.max(2, Math.round(w / 14));
+    var phase = Math.floor(t * 6) % 2;
+    ctx.fillStyle = phase === 0 ? '#ffffff' : '#7af7ff';
+    ctx.fillRect(Math.round(x + w * 0.10), Math.round(y + h * 0.08), px, px);
+    ctx.fillStyle = phase === 1 ? '#ffffff' : '#7af7ff';
+    ctx.fillRect(Math.round(x + w * 0.88), Math.round(y + h * 0.12), px, px);
+    ctx.restore();
+  }
+
+  function drawSkiingCat(ctx, x, y, w, h, skin, accessory, animTime) {
+    var t = animTime || 0;
+    var px = Math.max(2, Math.round(w / 20));
+
+    // Tiny animated snow spray behind the skis
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    var sprayY = Math.round(y + h - px * 2);
+    for (var i = 0; i < 4; i++) {
+      var phase = (t * 9 + i * 0.25) % 1;
+      var sx = Math.round(x - phase * px * 9);
+      var sy = Math.round(sprayY - Math.sin(phase * Math.PI) * px * 3.5 + (i % 2) * px);
+      var alpha = (1 - phase) * 0.85;
+      ctx.fillStyle = (i % 2 === 0)
+        ? 'rgba(255, 255, 255, ' + alpha.toFixed(3) + ')'
+        : 'rgba(175, 235, 255, ' + alpha.toFixed(3) + ')';
+      ctx.fillRect(sx, sy, px, px);
+    }
+
+    // Soft snow shadow beneath skis
+    ctx.fillStyle = 'rgba(25, 65, 115, 0.24)';
+    ctx.fillRect(Math.round(x + px), Math.round(y + h - px), Math.round(w + px * 2), px * 2);
+
+    // Back ski (ice blue with upturned tip)
+    var skiY = Math.round(y + h - px * 2.2);
+    ctx.fillStyle = '#18243d';
+    ctx.fillRect(Math.round(x - px), skiY - px, Math.round(w + px * 4), px + 2);
+    ctx.fillStyle = '#38b6ff';
+    ctx.fillRect(Math.round(x), skiY - px + 1, Math.round(w + px * 2), px);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(Math.round(x + w + px * 2), skiY - px * 2, px, px + 1);
+    ctx.restore();
+
+    // Draw the cat slightly perched on the skis (using dynamic crouch/jump frame)
+    drawCat(ctx, x, y - Math.round(px * 1.4), w, h, 'jump', t, skin, accessory);
+
+    // Front ski (bright alpine red with gold stripe & upturned tip)
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    var fSkiY = Math.round(y + h - px * 1.4);
+    ctx.fillStyle = '#18243d';
+    ctx.fillRect(Math.round(x - px * 1.5), fSkiY - 1, Math.round(w + px * 5), px + 2);
+    ctx.fillStyle = '#ff4757';
+    ctx.fillRect(Math.round(x - px), fSkiY, Math.round(w + px * 3.5), px);
+    ctx.fillStyle = '#ffd93d';
+    ctx.fillRect(Math.round(x + w * 0.35), fSkiY, px * 4, px);
+    // Upturned front ski tip
+    ctx.fillStyle = '#18243d';
+    ctx.fillRect(Math.round(x + w + px * 2.5), fSkiY - px * 1.5, px + 2, px * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(Math.round(x + w + px * 2.5) + 1, fSkiY - px * 1.5 + 1, px, px);
+    ctx.restore();
+  }
+
+  function drawSkiSlopeScene(ctx, w, h, scrollX, time) {
+    var t = time || 0;
+    var posMod = function (v, m) { return ((v % m) + m) % m; };
+    var skyH = 84;
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+
+    // Crisp bright alpine blue sky strip at top
+    var skyGrad = ctx.createLinearGradient(0, 0, 0, skyH);
+    skyGrad.addColorStop(0, '#2b8cff');
+    skyGrad.addColorStop(1, '#99e0ff');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, w, skyH);
+
+    // Alpine winter sun
+    var sunX = Math.floor(w * 0.84);
+    ctx.fillStyle = 'rgba(255, 250, 190, 0.35)';
+    ctx.fillRect(sunX - 24, 10, 48, 48);
+    ctx.fillStyle = '#fff5a8';
+    ctx.fillRect(sunX - 14, 18, 28, 28);
+
+    // Distant snow-capped peaks along top horizon
+    var peakPeriod = 140;
+    var pOff = posMod(scrollX * 0.14, peakPeriod);
+    for (var px = -pOff; px < w + peakPeriod; px += peakPeriod) {
+      var mx = Math.floor(px);
+      for (var row = 0; row < 56; row += 4) {
+        var frac = row / 56;
+        var halfW = Math.floor((1 - frac) * 58);
+        var ry = skyH - row;
+        var isCap = frac > 0.45;
+        ctx.fillStyle = isCap ? '#ffffff' : '#6ea2cc';
+        ctx.fillRect(mx - halfW, ry, halfW, 4);
+        ctx.fillStyle = isCap ? '#cfefff' : '#4d7fa8';
+        ctx.fillRect(mx, ry, halfW, 4);
+      }
+    }
+
+    // Wide bright snowy alpine ski piste
+    var pisteGrad = ctx.createLinearGradient(0, skyH, 0, h);
+    pisteGrad.addColorStop(0, '#e8f8ff');
+    pisteGrad.addColorStop(0.5, '#f5fcff');
+    pisteGrad.addColorStop(1, '#d6f0ff');
+    ctx.fillStyle = pisteGrad;
+    ctx.fillRect(0, skyH, w, h - skyH);
+
+    // Subtle groomed corduroy ski tracks & speed lines
+    var trackPeriod = 110;
+    var trOff = posMod(scrollX * 1.0, trackPeriod);
+    ctx.fillStyle = 'rgba(130, 190, 230, 0.28)';
+    for (var lane = 0; lane < 7; lane++) {
+      var ly = skyH + 34 + lane * 62;
+      if (ly > h - 24) break;
+      for (var tx = -trOff + (lane % 2) * 44; tx < w + trackPeriod; tx += trackPeriod) {
+        ctx.fillRect(Math.floor(tx), ly, 42, 3);
+      }
+    }
+
+    // Side pine tree borders along top and bottom piste boundaries
+    var borderPeriod = 76;
+    var bOff = posMod(scrollX * 0.9, borderPeriod);
+    for (var bx = -bOff; bx < w + borderPeriod; bx += borderPeriod) {
+      var ibx = Math.floor(bx);
+      // Top boundary mini snowy pines
+      ctx.fillStyle = '#3b2416';
+      ctx.fillRect(ibx + 12, skyH - 6, 4, 8);
+      ctx.fillStyle = '#1d6b47';
+      ctx.fillRect(ibx + 2, skyH - 18, 24, 12);
+      ctx.fillRect(ibx + 6, skyH - 28, 16, 10);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(ibx + 8, skyH - 28, 12, 4);
+      ctx.fillRect(ibx + 4, skyH - 18, 18, 3);
+
+      // Bottom boundary mini snowy pines
+      var by = h - 10;
+      ctx.fillStyle = '#3b2416';
+      ctx.fillRect(ibx + 34, by - 4, 4, 8);
+      ctx.fillStyle = '#165438';
+      ctx.fillRect(ibx + 24, by - 16, 24, 12);
+      ctx.fillRect(ibx + 28, by - 24, 16, 8);
+      ctx.fillStyle = '#e8f8ff';
+      ctx.fillRect(ibx + 30, by - 24, 12, 3);
+    }
+
+    // Gentle snow powder glint
+    for (var sp = 0; sp < 8; sp++) {
+      var sx = w - posMod(scrollX * 1.05 + sp * 137, w + 20) + 10;
+      var sy = skyH + 24 + (sp * 53) % Math.max(40, h - skyH - 48);
+      ctx.fillStyle = (Math.floor(t * 4 + sp) % 2 === 0) ? '#ffffff' : '#bfe8ff';
+      ctx.fillRect(Math.floor(sx), Math.floor(sy), 3, 3);
+    }
+
+    ctx.restore();
+  }
+
+  var SKI_OBSTACLE_DATA = {
+    pine: {
+      palette: {
+        'K': '#112922', 'G': '#1f7a4c', 'L': '#36a868', 'D': '#145234',
+        'W': '#ffffff', 'C': '#cdeeff', 'B': '#5e3820'
+      },
+      matrix: [
+        '......KK......',
+        '.....KWWK.....',
+        '....KWCCWK....',
+        '...KLLGGLLK...',
+        '..KWWGGGGWWK..',
+        '.KWCCGGGGCCWK.',
+        '.KLLGGGGGGDDK.',
+        'KWWGGGGGGGGWWK',
+        'KWCCGGGGGGCCWK',
+        'KGGGGGGGGGGDDK',
+        'KDDDDDDDDDDDDK',
+        '.KKKKKBBKKKKK.',
+        '.....KBBK.....',
+        '.....KKKK.....'
+      ]
+    },
+    slalom_red: {
+      palette: {
+        'K': '#2b0d14', 'R': '#ff3b4e', 'L': '#ff8592', 'W': '#ffffff', 'S': '#c4d0e0'
+      },
+      matrix: [
+        '..KK..........',
+        '..KSKKKKKKKK..',
+        '..KSKLLLLLLK..',
+        '..KSKRRRRRRK..',
+        '..KSKRRWWRRK..',
+        '..KSKRRRRRRK..',
+        '..KSKKKKKKKK..',
+        '..KSK.........',
+        '..KSK.........',
+        '..KSK.........',
+        '..KSK.........',
+        '..KSK.........',
+        '.KSSSK........',
+        '.KKKKK........'
+      ]
+    },
+    slalom_blue: {
+      palette: {
+        'K': '#0d1b36', 'B': '#2e86ff', 'L': '#7ec0ff', 'W': '#ffffff', 'S': '#c4d0e0'
+      },
+      matrix: [
+        '..KK..........',
+        '..KSKKKKKKKK..',
+        '..KSKLLLLLLK..',
+        '..KSKBBBBBBK..',
+        '..KSKBBWWBBK..',
+        '..KSKBBBBBBK..',
+        '..KSKKKKKKKK..',
+        '..KSK.........',
+        '..KSK.........',
+        '..KSK.........',
+        '..KSK.........',
+        '..KSK.........',
+        '.KSSSK........',
+        '.KKKKK........'
+      ]
+    },
+    snow_rock: {
+      palette: {
+        'K': '#1f293b', 'W': '#ffffff', 'C': '#cdeeff', 'G': '#77859e', 'D': '#4c576b'
+      },
+      matrix: [
+        '....KKKKKK....',
+        '..KKWWWWWWKK..',
+        '.KWWWWWWWWCCK.',
+        'KWWCCGGGGCCGGK',
+        'KGGGGGGGGGDDGK',
+        'KGGGDDGGGGDDDK',
+        'KDDDDDDDDDDDDK',
+        '.KKKKKKKKKKKK.'
+      ]
+    }
+  };
+
+  function drawSkiObstacle(ctx, x, y, w, h, type, animTime) {
+    var data = SKI_OBSTACLE_DATA[type] || SKI_OBSTACLE_DATA.pine;
+    // Clear blue snow drop-shadow underneath for crisp Up/Down readability
+    ctx.save();
+    ctx.fillStyle = 'rgba(28, 72, 128, 0.28)';
+    ctx.fillRect(Math.round(x + w * 0.10), Math.round(y + h - 6), Math.round(w * 0.80), 8);
+    ctx.restore();
+
+    var sprite = buildSpriteCanvas('ski_obs_' + (SKI_OBSTACLE_DATA[type] ? type : 'pine'), data.matrix, data.palette);
+    drawCached(ctx, sprite, x, y, w, h);
+  }
+
+  // Upgrade pixel icons (12x12) for Shop previews
+  var UPGRADE_ICONS = {
+    magnet: {
+      palette: { 'K': '#1e1633', 'R': '#ff4757', 'L': '#ff8a95', 'S': '#dfe6f2', 'C': '#66f7ff' },
+      matrix: [
+        '..C......C..',
+        '.KKK....KKK.',
+        '.KSK....KSK.',
+        '.KKK....KKK.',
+        '.KLRK..KLRK.',
+        '.KRRK..KRRK.',
+        '.KRRK..KRRK.',
+        '.KRRKKKKRRK.',
+        '..KRRRRRRK..',
+        '...KRRRRK...',
+        '....KKKK....',
+        '............'
+      ]
+    },
+    luck: {
+      palette: { 'K': '#12331b', 'G': '#38c958', 'L': '#7ef08a', 'D': '#1e8a38', 'Y': '#ffe45c' },
+      matrix: [
+        '....KKKK....',
+        '...KLGGLK...',
+        '.KKKGGGGKKK.',
+        'KLGKGYYGKGK.',
+        'KGGKGGGGKGGK',
+        '.KKKGDDGKKK.',
+        '...KGGGGK...',
+        '....KDDK....',
+        '.....KK.....',
+        '.....KD.....',
+        '....KK......',
+        '............'
+      ]
+    },
+    combo: {
+      palette: { 'K': '#3b1c05', 'Y': '#ffe047', 'L': '#fff8a8', 'O': '#ff8c2b', 'R': '#ff4757' },
+      matrix: [
+        '......KKKK..',
+        '.....KLLYK..',
+        '....KLYYK...',
+        '...KLYYK....',
+        '..KLYYYKKKK.',
+        '.KLLYYYYYYK.',
+        '.KKKKKYYOK..',
+        '.....KYOK...',
+        '....KYOK....',
+        '...KROK.....',
+        '..KRRK......',
+        '..KKK.......'
+      ]
+    },
+    starter: {
+      palette: { 'K': '#14223d', 'C': '#48d1ff', 'L': '#b8f2ff', 'B': '#228be6', 'G': '#ffd93d' },
+      matrix: [
+        '..KKKKKKKK..',
+        '.KGGGGGGGGK.',
+        'KGLLLLCCCCGK',
+        'KGLCCCCBBBGK',
+        'KGLCCGGCCBGK',
+        'KGLCGGGGCBGK',
+        'KGCCCGGCCBGK',
+        '.KGCCBBBBGK.',
+        '..KGBBBBGK..',
+        '...KGBBGK...',
+        '....KGGK....',
+        '.....KK.....'
+      ]
+    }
+  };
+
+  var previewCache = {};
+
+  function renderPreviewDataUrl(kind, id) {
+    var cacheKey = String(kind) + ':' + String(id);
+    if (previewCache[cacheKey]) return previewCache[cacheKey];
+
+    try {
+      var c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 52;
+      var g = c.getContext('2d');
+      g.imageSmoothingEnabled = false;
+
+      if (kind === 'skin') {
+        drawCat(g, 6, 10, 52, 40, 'idle', 0, id, 'none');
+      } else if (kind === 'accessory') {
+        drawCat(g, 6, 14, 52, 36, 'idle', 0, 'ginger', id);
+      } else if (kind === 'upgrade') {
+        var iconData = UPGRADE_ICONS[id] || UPGRADE_ICONS.magnet;
+        var sp = buildSpriteCanvas('upg_icon_' + id, iconData.matrix, iconData.palette);
+        g.drawImage(sp, 14, 8, 36, 36);
+      }
+
+      var url = (typeof c.toDataURL === 'function') ? c.toDataURL('image/png') : '';
+      previewCache[cacheKey] = url;
+      return url;
+    } catch (e) {
+      return '';
+    }
+  }
+
   window.Catto.Sprites = {
     drawCat: drawCat,
     drawMouse: drawMouse,
@@ -1557,6 +1953,11 @@
     drawHeart: drawHeart,
     drawCatHouse: drawCatHouse,
     drawBurrowEntrance: drawBurrowEntrance,
-    drawUndergroundScene: drawUndergroundScene
+    drawUndergroundScene: drawUndergroundScene,
+    drawSkiItem: drawSkiItem,
+    drawSkiingCat: drawSkiingCat,
+    drawSkiSlopeScene: drawSkiSlopeScene,
+    drawSkiObstacle: drawSkiObstacle,
+    renderPreviewDataUrl: renderPreviewDataUrl
   };
 })();

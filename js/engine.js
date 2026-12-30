@@ -157,6 +157,12 @@
     this.butterflyCarryStartY = 0;
     this.butterflyCarryTargetY = 0;
     this.undergroundTimer = 0;
+    this.skiTimer = 0;
+    this.skiSpawnTimer = randRange(11.0, 16.0);
+    this.skiObstacleTimer = 0.8;
+    this.skiSteerUp = false;
+    this.skiSteerDown = false;
+    this.skiTargetY = 240;
     this.reunion = { active: false, timer: 0, duration: 4.2, approachDuration: 2.35, startHouseX: 0, houseX: 0, tomcatX: 0, bonusAwarded: false };
     this.lastObstacleWasAerial = false;
 
@@ -195,6 +201,8 @@
     this.platforms = [];
     this.bouncePads = [];
     this.burrows = [];
+    this.skiItems = [];
+    this.skiObstacles = [];
     this.powerups = [];
     this.butterflies = [];
     this.particles = [];
@@ -305,6 +313,8 @@
     this.platforms = [];
     this.bouncePads = [];
     this.burrows = [];
+    this.skiItems = [];
+    this.skiObstacles = [];
     this.powerups = [];
     this.butterflies = [];
     this.particles = [];
@@ -318,10 +328,18 @@
     this.hasShield = !!bonuses.startWithShield;
     this.feverCharge = 0;
     this.feverTimer = 0;
+    this.prevConfig = null;
+    this.biomeSplitX = 0;
     this.runCompletedItems = [];
     this.lastRunReward = null;
     this.butterflyCarryTimer = 0;
     this.undergroundTimer = 0;
+    this.skiTimer = 0;
+    this.skiSpawnTimer = randRange(11.0, 16.0);
+    this.skiObstacleTimer = 0.8;
+    this.skiSteerUp = false;
+    this.skiSteerDown = false;
+    this.skiTargetY = 240;
     this.reunion = { active: false, timer: 0, duration: 2.6, houseX: 0, tomcatX: 0, bonusAwarded: false };
     this.lastObstacleWasAerial = false;
     this.syncAppearanceFromMeta();
@@ -402,14 +420,21 @@
     if (this.audio) this.audio.unlock();
     if (this.state !== 'playing') return;
 
+    if (this.skiTimer > 0) {
+      this.skiSteerUp = true;
+      this.skiTargetY = Math.max(90, this.cat.y - 54);
+      return;
+    }
+
     this.cat.jumpHeld = true;
     this.cat.jumpBufferTimer = this.JUMP_BUFFER_TIME;
     this.tryExecuteJump();
   };
 
   GameEngine.prototype.releaseJump = function () {
+    this.skiSteerUp = false;
     this.cat.jumpHeld = false;
-    if (this.state === 'playing' && this.cat.vy < -280) {
+    if (this.state === 'playing' && this.skiTimer <= 0 && this.cat.vy < -280) {
       this.cat.vy *= this.SHORT_HOP_CUT;
     }
   };
@@ -417,6 +442,13 @@
   GameEngine.prototype.dropDown = function () {
     if (this.audio) this.audio.unlock();
     if (this.state !== 'playing' || this.reunion.active || this.butterflyCarryTimer > 0) return;
+
+    if (this.skiTimer > 0) {
+      this.skiSteerDown = true;
+      this.skiTargetY = Math.min(this.height - 90 - this.cat.h, this.cat.y + 54);
+      return;
+    }
+
     if (this.cat.onPlatform) {
       this.cat.dropThroughTimer = 0.28;
       this.cat.onPlatform = null;
@@ -673,6 +705,267 @@
     this.notifyHUD();
   };
 
+  GameEngine.prototype.setSkiSteer = function (dir, pressed) {
+    if (dir === 'up') {
+      this.skiSteerUp = !!pressed;
+      if (pressed && this.skiTimer > 0) {
+        this.skiTargetY = Math.max(90, this.cat.y - 48);
+      }
+    } else if (dir === 'down') {
+      this.skiSteerDown = !!pressed;
+      if (pressed && this.skiTimer > 0) {
+        this.skiTargetY = Math.min(this.height - 90 - this.cat.h, this.cat.y + 48);
+      }
+    }
+  };
+
+  GameEngine.prototype.triggerSkiMode = function () {
+    if (this.state !== 'playing' || this.reunion.active) return;
+    this.enterSkiMode();
+  };
+
+  GameEngine.prototype.enterSkiMode = function () {
+    if (this.state !== 'playing' || this.reunion.active || this.skiTimer > 0) return;
+
+    this.skiTimer = 12.0;
+    this.undergroundTimer = 0;
+    this.butterflyCarryTimer = 0;
+    this.obstacles = [];
+    this.platforms = [];
+    this.bouncePads = [];
+    this.burrows = [];
+    this.butterflies = [];
+    this.skiItems = [];
+    this.skiObstacles = [];
+
+    this.cat.y = Math.round(this.height * 0.5 - this.cat.h * 0.5);
+    this.skiTargetY = this.cat.y;
+    this.cat.vy = 0;
+    this.cat.onGround = false;
+    this.cat.onPlatform = null;
+    this.cat.jumpsUsed = 0;
+    this.cat.invulnTimer = Math.max(this.cat.invulnTimer, 1.1);
+    this.skiSteerUp = false;
+    this.skiSteerDown = false;
+    this.skiObstacleTimer = 0.9;
+    this.mouseTimer = 0.7;
+
+    if (this.tomcat.active) {
+      this.tomcat.y = this.cat.y;
+      this.catTrail = [];
+    }
+
+    this.showLevelBanner(this.level, 'TAJNÉ LYŽOVÁNÍ! 🎿', 'Vyhýbej se překážkám šipkami ↑ / ↓!', 2.0);
+    this.showSpeech('Lyžujeme! 🎿', 1.3);
+    this.spawnSparkles(this.cat.x + 28, this.cat.y + 24, 18, '#7af7ff');
+    this.recordMetaEvent('ski', 1);
+    if (this.audio) {
+      if (typeof this.audio.playBounce === 'function') {
+        this.audio.playBounce();
+      } else {
+        this.audio.playLevelUp();
+      }
+    }
+    this.notifyHUD();
+  };
+
+  GameEngine.prototype.exitSkiMode = function () {
+    this.skiTimer = 0;
+    this.skiObstacles = [];
+    this.skiSteerUp = false;
+    this.skiSteerDown = false;
+    this.skiSpawnTimer = randRange(13.0, 18.0);
+
+    var groundY = this.getGroundY();
+    this.cat.y = groundY - this.cat.h;
+    this.cat.vy = -340;
+    this.cat.onGround = false;
+    this.cat.onPlatform = null;
+    this.cat.jumpsUsed = 1;
+    this.cat.invulnTimer = Math.max(this.cat.invulnTimer, 1.6);
+    this.obstacles = [];
+    this.obstacleTimer = 1.8;
+
+    this.score += 150;
+    this.checkBestScore();
+    this.spawnConfetti(22);
+    this.addFloatingText(this.cat.x + 30, this.cat.y - 18, '+150 ★ SKVĚLÁ JÍZDA!', '#ffd95a', 1.45);
+    if (this.audio) {
+      this.audio.playLevelUp();
+    }
+    this.notifyHUD();
+  };
+
+  GameEngine.prototype.spawnSkiItem = function () {
+    // STRICT: Ski collectible ONLY spawns in mountain countries!
+    if (!this.config || this.config.isMountain !== true) return;
+    var groundY = this.getGroundY();
+    var y = groundY - randRange(58, 124);
+    this.skiItems.push({
+      x: this.width + 65,
+      y: y,
+      baseY: y,
+      w: 40,
+      h: 34,
+      phase: Math.random() * Math.PI * 2
+    });
+    this.skiSpawnTimer = randRange(11.0, 16.0);
+  };
+
+  GameEngine.prototype.updateSkiItems = function (dt, speed) {
+    var catBox = { x: this.cat.x - 4, y: this.cat.y - 4, w: this.cat.w + 8, h: this.cat.h + 8 };
+    for (var i = this.skiItems.length - 1; i >= 0; i--) {
+      var sk = this.skiItems[i];
+      sk.x -= speed * dt;
+      sk.y = sk.baseY + Math.sin(this.time * 4.5 + sk.phase) * 6;
+      if (sk.x + sk.w < -60) {
+        this.skiItems.splice(i, 1);
+        continue;
+      }
+      if (this.rectsOverlap(catBox, sk)) {
+        this.skiItems.splice(i, 1);
+        this.enterSkiMode();
+        return;
+      }
+    }
+  };
+
+  GameEngine.prototype.spawnSkiObstacle = function () {
+    var types = ['pine', 'slalom_red', 'slalom_blue', 'snow_rock'];
+    var type = pickRandom(types) || 'pine';
+    var w = type === 'pine' ? 46 : (type === 'snow_rock' ? 48 : 34);
+    var h = type === 'pine' ? 54 : (type === 'snow_rock' ? 36 : 48);
+    var minY = 96;
+    var maxY = this.height - 96 - h;
+    var laneY = randRange(minY, maxY);
+
+    this.skiObstacles.push({
+      type: type,
+      x: this.width + 48,
+      y: laneY,
+      w: w,
+      h: h
+    });
+
+    // Spawn a safe bonus mouse in a different vertical lane!
+    if (Math.random() < 0.72) {
+      var safeY = laneY > this.height * 0.5 ? randRange(108, laneY - 68) : randRange(laneY + h + 32, this.height - 118);
+      if (safeY >= 96 && safeY <= this.height - 115) {
+        this.spawnSingleMouse(this.width + 92, safeY, Math.random() < 0.25);
+      }
+    }
+
+    this.skiObstacleTimer = randRange(0.75, 1.25);
+  };
+
+  GameEngine.prototype.updateSkiMode = function (dt) {
+    var skiSpeed = Math.max(320, (this.config && this.config.speed ? this.config.speed : 280) * 1.15);
+    this.scrollX += skiSpeed * dt;
+    var feverMult = this.feverTimer > 0 ? 2 : 1;
+    this.score += ((skiSpeed * dt) / 30) * feverMult;
+    this.checkBestScore();
+
+    // Timers
+    if (this.cat.invulnTimer > 0) this.cat.invulnTimer = Math.max(0, this.cat.invulnTimer - dt);
+    if (this.cat.hurtAnimTimer > 0) this.cat.hurtAnimTimer = Math.max(0, this.cat.hurtAnimTimer - dt);
+    if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+    if (this.levelBannerTimer > 0) this.levelBannerTimer = Math.max(0, this.levelBannerTimer - dt);
+    if (this.speechBubble.timer > 0) this.speechBubble.timer = Math.max(0, this.speechBubble.timer - dt);
+    if (this.feverTimer > 0) {
+      this.feverTimer = Math.max(0, this.feverTimer - dt);
+      this.feverCharge = (this.feverTimer / this.FEVER_DURATION) * 100;
+    }
+
+    // Smooth Up / Down steering (supports both holding keys/pads AND tap nudges)
+    var minY = 90;
+    var maxY = this.height - 90 - this.cat.h;
+    var steerSpeed = 350;
+    if (this.skiSteerUp && !this.skiSteerDown) {
+      this.cat.y -= steerSpeed * dt;
+      this.skiTargetY = this.cat.y;
+    } else if (this.skiSteerDown && !this.skiSteerUp) {
+      this.cat.y += steerSpeed * dt;
+      this.skiTargetY = this.cat.y;
+    } else {
+      this.cat.y += (this.skiTargetY - this.cat.y) * Math.min(1, dt * 10);
+    }
+    if (this.cat.y < minY) { this.cat.y = minY; this.skiTargetY = minY; }
+    if (this.cat.y > maxY) { this.cat.y = maxY; this.skiTargetY = maxY; }
+    this.cat.vy = 0;
+
+    // Snow spray particles behind skis
+    if (Math.random() < 0.65) {
+      this.particles.push({
+        x: this.cat.x + 6,
+        y: this.cat.y + this.cat.h - 4,
+        vx: -skiSpeed * 0.45 + randRange(-25, 10),
+        vy: randRange(-30, 15),
+        size: Math.floor(randRange(3, 6)),
+        color: '#ffffff',
+        life: 0.28,
+        maxLife: 0.28,
+        gravity: 40
+      });
+    }
+
+    // Tomcat partner mirrors cat Y smoothly behind her (100% invincible!)
+    if (this.tomcat.active) {
+      this.catTrail.push({ y: this.cat.y, vy: 0, onGround: true });
+      if (this.catTrail.length > 10) {
+        var s = this.catTrail.shift();
+        this.tomcat.y = s.y;
+      }
+      this.tomcat.x = this.cat.x - 62;
+    }
+
+    // Spawn & update ski obstacles
+    this.skiObstacleTimer -= dt;
+    if (this.skiObstacleTimer <= 0) {
+      this.spawnSkiObstacle();
+    }
+
+    var catBox = this.getCatHitbox();
+    for (var i = this.skiObstacles.length - 1; i >= 0; i--) {
+      var o = this.skiObstacles[i];
+      o.x -= skiSpeed * dt;
+      if (o.x + o.w < -70) {
+        this.skiObstacles.splice(i, 1);
+        continue;
+      }
+      var ox = o.w * 0.2;
+      var oy = o.h * 0.2;
+      var oBox = { x: o.x + ox, y: o.y + oy, w: o.w - ox * 2, h: o.h - oy * 2 };
+      if (this.rectsOverlap(catBox, oBox)) {
+        if (this.feverTimer > 0) {
+          this.score += 25;
+          this.checkBestScore();
+          this.spawnSparkles(o.x + o.w * 0.5, o.y + o.h * 0.5, 14, '#ffd95a');
+          this.addFloatingText(o.x + o.w * 0.5, o.y - 8, '+25 RUSH!', '#ffd95a', 0.9);
+          this.skiObstacles.splice(i, 1);
+          continue;
+        }
+        if (this.cat.invulnTimer <= 0) {
+          this.handlePlayerHit();
+          if (this.state === 'gameover') return;
+        }
+      }
+    }
+
+    // Update bonus alpine mice
+    this.updateMice(dt, skiSpeed);
+    this.updateParticles(dt);
+    this.updateFloatingTexts(dt);
+
+    // Countdown ski mode
+    this.skiTimer = Math.max(0, this.skiTimer - dt);
+    if (this.skiTimer === 0) {
+      this.exitSkiMode();
+      return;
+    }
+
+    this.notifyHUD();
+  };
+
   GameEngine.prototype.getMetaBonuses = function () {
     if (this.meta && typeof this.meta.getUpgradeBonuses === 'function') {
       return this.meta.getUpgradeBonuses();
@@ -891,6 +1184,12 @@
       return;
     }
 
+    // Secret Alpine Skiing Easter Egg update
+    if (this.skiTimer > 0) {
+      this.updateSkiMode(dt);
+      return;
+    }
+
     var targetSpeed = this.config.speed || 235;
     this.currentSpeed += (targetSpeed - this.currentSpeed) * Math.min(1, dt * 3.5);
     var speed = this.currentSpeed;
@@ -910,9 +1209,9 @@
     this.score += ((speed * dt) / 36) * feverMult;
     this.checkBestScore();
 
-    // Natural horizontal world-seam wipe: new landscape scrolls in physically from the right!
+    // Natural horizontal world-seam wipe at a CONSTANT pleasant speed across all levels!
     if (this.biomeSplitX > 0) {
-      this.biomeSplitX = Math.max(0, this.biomeSplitX - speed * 1.15 * dt);
+      this.biomeSplitX = Math.max(0, this.biomeSplitX - 285 * dt);
       if (this.biomeSplitX <= 0) {
         this.prevConfig = null;
       }
@@ -1109,6 +1408,14 @@
       if (this.butterflyTimer <= 0) {
         this.spawnButterfly();
       }
+
+      // STRICT: Secret Ski collectible ONLY spawns in mountain countries!
+      if (this.config && this.config.isMountain === true) {
+        this.skiSpawnTimer -= dt;
+        if (this.skiSpawnTimer <= 0) {
+          this.spawnSkiItem();
+        }
+      }
     }
 
     // Spawn obstacles
@@ -1144,7 +1451,7 @@
     // Update obstacles & check collisions
     this.updateObstacles(dt, speed);
 
-    // Update mini mice, power-ups & butterflies (guard in case Level 5 reunion starts mid-loop!)
+    // Update mini mice, power-ups, butterflies & ski items (guard in case Level 5 reunion starts mid-loop!)
     this.updateMice(dt, speed);
     if (this.reunion.active) {
       this.updateParticles(dt);
@@ -1154,6 +1461,7 @@
     }
     this.updatePowerups(dt, speed);
     this.updateButterflies(dt, speed);
+    this.updateSkiItems(dt, speed);
 
     // Update particles & floating texts
     this.updateParticles(dt);
@@ -2067,6 +2375,64 @@
       );
     }
 
+    // 0. Special Secret Alpine Skiing Easter Egg Scene!
+    if (this.skiTimer > 0) {
+      if (this.sprites && typeof this.sprites.drawSkiSlopeScene === 'function') {
+        this.sprites.drawSkiSlopeScene(ctx, w, h, this.scrollX, this.time);
+      } else {
+        ctx.fillStyle = '#e8f5ff';
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      for (var smIdx = 0; smIdx < this.mice.length; smIdx++) {
+        var sm = this.mice[smIdx];
+        if (this.sprites && typeof this.sprites.drawMouse === 'function') {
+          this.sprites.drawMouse(ctx, Math.round(sm.x), Math.round(sm.y), sm.w, sm.h, sm.isGolden, this.time);
+        }
+      }
+
+      for (var soIdx = 0; soIdx < this.skiObstacles.length; soIdx++) {
+        var so = this.skiObstacles[soIdx];
+        if (this.sprites && typeof this.sprites.drawSkiObstacle === 'function') {
+          this.sprites.drawSkiObstacle(ctx, Math.round(so.x), Math.round(so.y), so.w, so.h, so.type, this.time);
+        }
+      }
+
+      var showSkiCat = !(this.cat.invulnTimer > 0 && Math.floor(this.cat.invulnTimer * 14) % 2 !== 0);
+      if (this.tomcat.active && this.sprites && typeof this.sprites.drawSkiingCat === 'function') {
+        this.sprites.drawSkiingCat(ctx, Math.round(this.tomcat.x), Math.round(this.tomcat.y), this.cat.w, this.cat.h, 'tomcat', 'none', this.time + 0.12);
+      }
+      if (showSkiCat && this.sprites && typeof this.sprites.drawSkiingCat === 'function') {
+        this.sprites.drawSkiingCat(ctx, Math.round(this.cat.x), Math.round(this.cat.y), this.cat.w, this.cat.h, this.catSkin, this.catAccessory, this.time);
+      }
+
+      // Particles, floating texts & banner on top of ski slope
+      for (var spIdx = 0; spIdx < this.particles.length; spIdx++) {
+        var sp = this.particles[spIdx];
+        ctx.globalAlpha = Math.max(0, Math.min(1, sp.life / sp.maxLife));
+        ctx.fillStyle = sp.color;
+        ctx.fillRect(Math.round(sp.x), Math.round(sp.y), sp.size, sp.size);
+      }
+      ctx.globalAlpha = 1;
+      ctx.font = 'bold 18px Consolas, "Courier New", monospace';
+      ctx.textAlign = 'center';
+      for (var sfIdx = 0; sfIdx < this.floatingTexts.length; sfIdx++) {
+        var sft = this.floatingTexts[sfIdx];
+        ctx.globalAlpha = Math.max(0, Math.min(1, sft.life / sft.maxLife));
+        ctx.fillStyle = '#090b1a';
+        ctx.fillText(sft.text, Math.round(sft.x) + 2, Math.round(sft.y) + 2);
+        ctx.fillStyle = sft.color;
+        ctx.fillText(sft.text, Math.round(sft.x), Math.round(sft.y));
+      }
+      ctx.globalAlpha = 1;
+      ctx.textAlign = 'left';
+      if (this.levelBannerTimer > 0 && this.state === 'playing') {
+        this.renderLevelBanner(ctx);
+      }
+      ctx.restore();
+      return;
+    }
+
     // 1 & 2. Biome background + ground with natural horizontal world-seam wipe (OR cozy Underground Tunnel!)
     if (this.undergroundTimer > 0 && this.sprites && typeof this.sprites.drawUndergroundScene === 'function') {
       this.sprites.drawUndergroundScene(ctx, w, h, this.scrollX, this.time);
@@ -2219,6 +2585,12 @@
       var bf = this.butterflies[bfIdx];
       if (this.sprites && typeof this.sprites.drawButterfly === 'function') {
         this.sprites.drawButterfly(ctx, Math.round(bf.x), Math.round(bf.y), bf.w, bf.h, this.time);
+      }
+    }
+    for (var skIdx = 0; skIdx < this.skiItems.length; skIdx++) {
+      var sk = this.skiItems[skIdx];
+      if (this.sprites && typeof this.sprites.drawSkiItem === 'function') {
+        this.sprites.drawSkiItem(ctx, Math.round(sk.x), Math.round(sk.y), sk.w, sk.h, this.time);
       }
     }
 
@@ -2466,6 +2838,8 @@
     return {
       state: this.state,
       level: this.level,
+      countryCode: this.config ? (this.config.countryCode || '') : '',
+      isMountain: !!(this.config && this.config.isMountain),
       biomeName: this.config ? this.config.name : '',
       biomeSubtitle: this.config ? this.config.subtitle : '',
       score: Math.floor(this.score),
@@ -2490,6 +2864,8 @@
       reunionActive: this.reunion.active,
       undergroundActive: this.undergroundTimer > 0,
       undergroundTimer: this.undergroundTimer,
+      skiActive: this.skiTimer > 0,
+      skiTimer: this.skiTimer,
       butterflyCarryActive: this.butterflyCarryTimer > 0,
       catSkin: this.catSkin,
       catAccessory: this.catAccessory,

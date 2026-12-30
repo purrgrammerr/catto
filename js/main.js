@@ -232,6 +232,7 @@
 
       if (hudStatus) {
         var badges = [];
+        if (st.skiActive) badges.push('🎿 Lyže ' + Math.ceil(st.skiTimer) + 's');
         if (st.feverActive) badges.push('MŇAU RUSH!');
         if (st.comboMult > 1) badges.push('×' + st.comboMult);
         if (st.hasShield) badges.push('Štít');
@@ -341,10 +342,23 @@
             var card = document.createElement('div');
             card.className = 'shop-item' + (equipped ? ' equipped' : '');
 
+            var top = document.createElement('div');
+            top.className = 'shop-item-top';
+            if (window.Catto.Sprites && typeof window.Catto.Sprites.renderPreviewDataUrl === 'function') {
+              var previewUrl = window.Catto.Sprites.renderPreviewDataUrl('skin', skin.id);
+              if (previewUrl) {
+                var img = document.createElement('img');
+                img.className = 'shop-preview-img';
+                img.src = previewUrl;
+                img.alt = skin.label;
+                top.appendChild(img);
+              }
+            }
             var info = document.createElement('div');
             info.className = 'shop-item-info';
             info.innerHTML = '<div class="shop-item-name">' + skin.label + '</div><div class="shop-item-desc">' + skin.desc + '</div>';
-            card.appendChild(info);
+            top.appendChild(info);
+            card.appendChild(top);
 
             var btn = document.createElement('button');
             btn.type = 'button';
@@ -406,10 +420,23 @@
             var card = document.createElement('div');
             card.className = 'shop-item' + (equipped ? ' equipped' : '');
 
+            var top = document.createElement('div');
+            top.className = 'shop-item-top';
+            if (window.Catto.Sprites && typeof window.Catto.Sprites.renderPreviewDataUrl === 'function') {
+              var previewUrl = window.Catto.Sprites.renderPreviewDataUrl('accessory', acc.id);
+              if (previewUrl) {
+                var img = document.createElement('img');
+                img.className = 'shop-preview-img';
+                img.src = previewUrl;
+                img.alt = acc.label;
+                top.appendChild(img);
+              }
+            }
             var info = document.createElement('div');
             info.className = 'shop-item-info';
             info.innerHTML = '<div class="shop-item-name">' + acc.label + '</div><div class="shop-item-desc">' + acc.desc + '</div>';
-            card.appendChild(info);
+            top.appendChild(info);
+            card.appendChild(top);
 
             var btn = document.createElement('button');
             btn.type = 'button';
@@ -472,6 +499,17 @@
 
             var card = document.createElement('div');
             card.className = 'shop-row-card';
+
+            if (window.Catto.Sprites && typeof window.Catto.Sprites.renderPreviewDataUrl === 'function') {
+              var previewUrl = window.Catto.Sprites.renderPreviewDataUrl('upgrade', upg.id);
+              if (previewUrl) {
+                var img = document.createElement('img');
+                img.className = 'shop-preview-img';
+                img.src = previewUrl;
+                img.alt = upg.label;
+                card.appendChild(img);
+              }
+            }
 
             var left = document.createElement('div');
             left.className = 'shop-row-main';
@@ -730,6 +768,11 @@
         jumpKeyDown = false;
         game.releaseJump();
       }
+      if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+        if (typeof game.setSkiSteer === 'function') {
+          game.setSkiSteer('down', false);
+        }
+      }
     });
 
     // Pointer / Touch controls on canvas & dedicated mobile Jump Pad
@@ -777,9 +820,18 @@
           game.dropDown();
         }
       });
-      btnDrop.addEventListener('pointerup', function () { btnDrop.classList.remove('pressed'); });
-      btnDrop.addEventListener('pointercancel', function () { btnDrop.classList.remove('pressed'); });
-      btnDrop.addEventListener('pointerleave', function () { btnDrop.classList.remove('pressed'); });
+      btnDrop.addEventListener('pointerup', function () {
+        btnDrop.classList.remove('pressed');
+        if (typeof game.setSkiSteer === 'function') game.setSkiSteer('down', false);
+      });
+      btnDrop.addEventListener('pointercancel', function () {
+        btnDrop.classList.remove('pressed');
+        if (typeof game.setSkiSteer === 'function') game.setSkiSteer('down', false);
+      });
+      btnDrop.addEventListener('pointerleave', function () {
+        btnDrop.classList.remove('pressed');
+        if (typeof game.setSkiSteer === 'function') game.setSkiSteer('down', false);
+      });
       btnDrop.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     }
     canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
