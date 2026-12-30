@@ -65,39 +65,32 @@
     <main class="stage-wrap">
       <canvas id="gameCanvas" width="960" height="540" aria-label="Catto — Pixelová kočička"></canvas>
 
-      <!-- Start Screen Overlay -->
+      <!-- Start Screen Overlay (Clean Minimalist Homepage) -->
       <section class="overlay" id="overlayStart" aria-label="Úvodní obrazovka">
         <div class="overlay-card start-card">
-          <div class="start-top-row">
-            <div class="pixel-badge">★ RETRO ARCADE ★</div>
-            <div class="coin-chip" id="startCoinsBadge" title="Nasbírané Tlapky">
-              🐾 <strong id="startCoins">0</strong>
-            </div>
-          </div>
           <h1 class="game-title">CATTO</h1>
           <p class="game-subtitle">Vzhůru do kočičího dobrodružství kolem světa!</p>
 
-          <ul class="instructions">
-            <li><kbd>Klepnutí</kbd> / <kbd>Mezerník</kbd> / <kbd>↑</kbd> — <strong>Skok</strong> (2× <strong>Dvojitý skok</strong>)</li>
-            <li><kbd>⬇ Dolů</kbd> / <kbd>↓</kbd> / <kbd>S</kbd> — <strong>Seskočit dolů</strong> (na poklopu = <strong>dolní chodba</strong>!)</li>
-            <li>Chyť <strong>zlatého motýlka</strong> — vynese tě do nebes! Sbírej <strong>myšky</strong> za <strong>🐾 Tlapky</strong>.</li>
-          </ul>
+          <button type="button" class="pixel-btn pixel-btn-primary home-play-btn" id="btnStart">
+            ▶ Hrát
+          </button>
 
-          <p class="start-nudge hidden" id="startNudge"></p>
-
-          <p class="start-best hidden" id="startBestWrap">
-            Tvůj rekord: <strong id="startBest">0</strong>
-          </p>
-
-          <div class="overlay-actions">
-            <button type="button" class="pixel-btn pixel-btn-primary" id="btnStart">
-              ▶ Hrát
+          <div class="home-icon-row" aria-label="Rychlé menu">
+            <button type="button" class="home-icon-btn" id="btnOpenShopStart" aria-label="Obchod">
+              <span class="home-icon-glyph" aria-hidden="true">🛍</span>
+              <span class="home-icon-label">Obchod</span>
             </button>
-            <button type="button" class="pixel-btn pixel-btn-secondary" id="btnOpenShopStart">
-              🛍 Obchod &amp; Mise
+            <button type="button" class="home-icon-btn" id="btnOpenMapStart" aria-label="Mapa světa">
+              <span class="home-icon-glyph" aria-hidden="true">🗺</span>
+              <span class="home-icon-label">Mapa světa</span>
             </button>
-            <button type="button" class="pixel-btn pixel-btn-secondary" id="btnOpenMapStart">
-              🗺 Mapa světa
+            <button type="button" class="home-icon-btn" id="btnOpenSettings" aria-label="Nastavení">
+              <span class="home-icon-glyph" aria-hidden="true">⚙</span>
+              <span class="home-icon-label">Nastavení</span>
+            </button>
+            <button type="button" class="home-icon-btn" id="btnOpenControls" aria-label="Ovládání">
+              <span class="home-icon-glyph" aria-hidden="true">🎮</span>
+              <span class="home-icon-label">Ovládání</span>
             </button>
           </div>
         </div>
@@ -217,6 +210,77 @@
             <input type="checkbox" id="chkTomcatRemember">
             <span>Chci, aby to tak zůstalo</span>
           </label>
+        </div>
+      </section>
+
+      <!-- Settings Modal -->
+      <section class="overlay hidden" id="overlaySettings" aria-label="Nastavení">
+        <div class="overlay-card settings-card">
+          <div class="shop-header">
+            <h2 class="shop-title">⚙ Nastavení</h2>
+            <button type="button" class="hud-btn shop-close-btn" id="btnCloseSettings" aria-label="Zavřít nastavení">✕</button>
+          </div>
+
+          <div class="settings-body">
+            <div class="settings-row">
+              <div class="settings-row-info">
+                <div class="settings-row-title">Zvuk a hudba</div>
+                <div class="settings-row-desc">Chiptune melodie a efekty</div>
+              </div>
+              <button type="button" class="settings-toggle-btn" id="btnSettingsAudio">♪ Zapnuto</button>
+            </div>
+
+            <div class="settings-block">
+              <div class="settings-row-title">Cestování s kocourem (od 5. levelu)</div>
+              <div class="settings-row-desc">Zvol, co se stane při setkání u domečku</div>
+              <div class="segmented-control" id="tomcatPrefGroup" role="radiogroup" aria-label="Cestování s kocourem">
+                <button type="button" class="seg-btn" data-pref="ask">Zeptat se</button>
+                <button type="button" class="seg-btn" data-pref="always_yes">Vždy s kocourem</button>
+                <button type="button" class="seg-btn" data-pref="always_no">Vždy sama</button>
+              </div>
+            </div>
+
+            <div class="settings-summary" id="settingsSummary">
+              <span>Rekord: <strong id="setBestScore">0</strong></span>
+              <span class="sep">•</span>
+              <span>Tlapky: <strong id="setPawCoins">0 🐾</strong></span>
+              <span class="sep">•</span>
+              <span>Země: <strong id="setCountries">0 / 50</strong></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Controls Modal -->
+      <section class="overlay hidden" id="overlayControls" aria-label="Ovládání">
+        <div class="overlay-card controls-card">
+          <div class="shop-header">
+            <h2 class="shop-title">🎮 Ovládání</h2>
+            <button type="button" class="hud-btn shop-close-btn" id="btnCloseControls" aria-label="Zavřít ovládání">✕</button>
+          </div>
+
+          <ul class="controls-list">
+            <li>
+              <strong>Skok / Dvojitý skok:</strong>
+              <span><kbd>Mezerník</kbd> / <kbd>↑</kbd> / <kbd>W</kbd> / Klepnutí (2× = dvojitý skok)</span>
+            </li>
+            <li>
+              <strong>Seskok z můstku:</strong>
+              <span><kbd>↓</kbd> / <kbd>S</kbd> / tlačítko <kbd>⬇ DOLŮ</kbd></span>
+            </li>
+            <li>
+              <strong>Podzemí / Vinný sklípek:</strong>
+              <span>Spadni do otevřené díry v zemi (nebo ji přeskoč)</span>
+            </li>
+            <li>
+              <strong>Tajné mini-módy:</strong>
+              <span>Lyže v horách, surf u moře, balón v Turecku (duhově zvýrazněné) — řiď šipkami <kbd>↑</kbd> / <kbd>↓</kbd> nebo dotykovými tlačítky</span>
+            </li>
+            <li>
+              <strong>Pauza &amp; Zvuk:</strong>
+              <span><kbd>P</kbd> / <kbd>Esc</kbd> = Pauza, <kbd>M</kbd> = Zvuk</span>
+            </li>
+          </ul>
         </div>
       </section>
     </main>

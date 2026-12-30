@@ -68,6 +68,19 @@
     var btnTomcatNo = document.getElementById('btnTomcatNo');
     var chkTomcatRemember = document.getElementById('chkTomcatRemember');
 
+    var overlaySettings = document.getElementById('overlaySettings');
+    var btnOpenSettings = document.getElementById('btnOpenSettings');
+    var btnCloseSettings = document.getElementById('btnCloseSettings');
+    var btnSettingsAudio = document.getElementById('btnSettingsAudio');
+    var tomcatPrefBtns = overlaySettings ? overlaySettings.querySelectorAll('.seg-btn') : [];
+    var setBestScore = document.getElementById('setBestScore');
+    var setPawCoins = document.getElementById('setPawCoins');
+    var setCountries = document.getElementById('setCountries');
+
+    var overlayControls = document.getElementById('overlayControls');
+    var btnOpenControls = document.getElementById('btnOpenControls');
+    var btnCloseControls = document.getElementById('btnCloseControls');
+
     var startCoins = document.getElementById('startCoins');
     var startNudge = document.getElementById('startNudge');
     var startBestWrap = document.getElementById('startBestWrap');
@@ -108,6 +121,8 @@
 
     var shopOpen = false;
     var mapOpen = false;
+    var settingsOpen = false;
+    var controlsOpen = false;
     var activeShopTab = 'skins';
 
     // Toast Queue
@@ -172,6 +187,10 @@
       muteIcon.textContent = muted ? '✕' : '♪';
       btnMute.setAttribute('aria-label', muted ? 'Zapnout zvuk' : 'Vypnout zvuk');
       btnMute.title = muted ? 'Zapnout zvuk (M)' : 'Vypnout zvuk (M)';
+      if (btnSettingsAudio) {
+        btnSettingsAudio.textContent = muted ? '✕ Vypnuto' : '♪ Zapnuto';
+        btnSettingsAudio.classList.toggle('muted', muted);
+      }
     }
 
     function refreshCoinBadges() {
@@ -267,10 +286,17 @@
       if (st.state === 'playing' && mapOpen) {
         closeMap();
       }
+      if (st.state === 'playing' && settingsOpen) {
+        closeSettings();
+      }
+      if (st.state === 'playing' && controlsOpen) {
+        closeControls();
+      }
 
-      overlayStart.classList.toggle('hidden', st.state !== 'start' || shopOpen || mapOpen);
+      var anyModalOpen = shopOpen || mapOpen || settingsOpen || controlsOpen;
+      overlayStart.classList.toggle('hidden', st.state !== 'start' || anyModalOpen);
       overlayPause.classList.toggle('hidden', st.state !== 'paused');
-      overlayGameOver.classList.toggle('hidden', st.state !== 'gameover' || shopOpen || mapOpen);
+      overlayGameOver.classList.toggle('hidden', st.state !== 'gameover' || anyModalOpen);
       if (overlayTomcatChoice && st.state !== 'playing') {
         overlayTomcatChoice.classList.add('hidden');
       }
@@ -280,11 +306,13 @@
 
       if (st.state === 'start') {
         refreshCoinBadges();
-        if (st.bestScore > 0) {
-          startBest.textContent = String(st.bestScore);
-          startBestWrap.classList.remove('hidden');
-        } else {
-          startBestWrap.classList.add('hidden');
+        if (startBest && startBestWrap) {
+          if (st.bestScore > 0) {
+            startBest.textContent = String(st.bestScore);
+            startBestWrap.classList.remove('hidden');
+          } else {
+            startBestWrap.classList.add('hidden');
+          }
         }
       }
 
@@ -688,6 +716,100 @@
       overlayGameOver.classList.toggle('hidden', st.state !== 'gameover');
     }
 
+    function refreshSettingsModal() {
+      updateMuteButton();
+      var meta = window.Catto.Meta;
+      var pref = (meta && typeof meta.getTomcatPreference === 'function') ? meta.getTomcatPreference() : 'ask';
+      for (var i = 0; i < tomcatPrefBtns.length; i++) {
+        var isAct = tomcatPrefBtns[i].getAttribute('data-pref') === pref;
+        tomcatPrefBtns[i].classList.toggle('active', isAct);
+        tomcatPrefBtns[i].setAttribute('aria-pressed', isAct ? 'true' : 'false');
+      }
+      var gst = game ? game.getState() : { bestScore: 0, pawCoins: 0 };
+      var ms = (meta && typeof meta.getState === 'function') ? meta.getState() : null;
+      var bestLvl = (ms && ms.stats && typeof ms.stats.bestLevel === 'number') ? Math.min(50, ms.stats.bestLevel) : 0;
+      if (setBestScore) setBestScore.textContent = String(gst.bestScore || 0);
+      if (setPawCoins) setPawCoins.textContent = String((ms ? ms.pawCoins : gst.pawCoins) || 0) + ' 🐾';
+      if (setCountries) setCountries.textContent = bestLvl + ' / 50';
+    }
+
+    function openSettings() {
+      settingsOpen = true;
+      shopOpen = false;
+      mapOpen = false;
+      controlsOpen = false;
+      if (window.Catto.Audio) { window.Catto.Audio.unlock(); window.Catto.Audio.playClick(); }
+      if (overlayShop) overlayShop.classList.add('hidden');
+      if (overlayMap) overlayMap.classList.add('hidden');
+      if (overlayControls) overlayControls.classList.add('hidden');
+      if (overlaySettings) overlaySettings.classList.remove('hidden');
+      overlayStart.classList.add('hidden');
+      overlayGameOver.classList.add('hidden');
+      refreshSettingsModal();
+    }
+
+    function closeSettings() {
+      settingsOpen = false;
+      if (window.Catto.Audio) window.Catto.Audio.playClick();
+      if (overlaySettings) overlaySettings.classList.add('hidden');
+      var st = game.getState();
+      overlayStart.classList.toggle('hidden', st.state !== 'start');
+      overlayGameOver.classList.toggle('hidden', st.state !== 'gameover');
+    }
+
+    function openControls() {
+      controlsOpen = true;
+      shopOpen = false;
+      mapOpen = false;
+      settingsOpen = false;
+      if (window.Catto.Audio) { window.Catto.Audio.unlock(); window.Catto.Audio.playClick(); }
+      if (overlayShop) overlayShop.classList.add('hidden');
+      if (overlayMap) overlayMap.classList.add('hidden');
+      if (overlaySettings) overlaySettings.classList.add('hidden');
+      if (overlayControls) overlayControls.classList.remove('hidden');
+      overlayStart.classList.add('hidden');
+      overlayGameOver.classList.add('hidden');
+    }
+
+    function closeControls() {
+      controlsOpen = false;
+      if (window.Catto.Audio) window.Catto.Audio.playClick();
+      if (overlayControls) overlayControls.classList.add('hidden');
+      var st = game.getState();
+      overlayStart.classList.toggle('hidden', st.state !== 'start');
+      overlayGameOver.classList.toggle('hidden', st.state !== 'gameover');
+    }
+
+    if (btnOpenSettings) btnOpenSettings.addEventListener('click', openSettings);
+    if (btnCloseSettings) btnCloseSettings.addEventListener('click', closeSettings);
+    if (btnOpenControls) btnOpenControls.addEventListener('click', openControls);
+    if (btnCloseControls) btnCloseControls.addEventListener('click', closeControls);
+
+    if (btnSettingsAudio) {
+      btnSettingsAudio.addEventListener('click', function () {
+        var audio = window.Catto.Audio;
+        if (audio && typeof audio.toggleMute === 'function') {
+          audio.unlock();
+          audio.toggleMute();
+          audio.playClick();
+          updateMuteButton();
+        }
+      });
+    }
+
+    for (var tpIdx = 0; tpIdx < tomcatPrefBtns.length; tpIdx++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          var pref = btn.getAttribute('data-pref') || 'ask';
+          if (window.Catto.Audio) { window.Catto.Audio.unlock(); window.Catto.Audio.playClick(); }
+          if (window.Catto.Meta && typeof window.Catto.Meta.setTomcatPreference === 'function') {
+            window.Catto.Meta.setTomcatPreference(pref);
+          }
+          refreshSettingsModal();
+        });
+      })(tomcatPrefBtns[tpIdx]);
+    }
+
     if (btnOpenMapStart) {
       btnOpenMapStart.addEventListener('click', openMap);
     }
@@ -790,6 +912,22 @@
 
     window.addEventListener('keydown', function (e) {
       var code = e.code;
+
+      if (settingsOpen) {
+        if (code === 'Escape') {
+          e.preventDefault();
+          closeSettings();
+        }
+        return;
+      }
+
+      if (controlsOpen) {
+        if (code === 'Escape') {
+          e.preventDefault();
+          closeControls();
+        }
+        return;
+      }
 
       if (mapOpen) {
         if (code === 'Escape') {

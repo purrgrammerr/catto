@@ -1897,3 +1897,250 @@ kbd {
     font-size: 11px;
   }
 }
+
+
+/* ============================================================
+   Clean Minimalist Start Screen + Settings & Controls Modals
+   ============================================================ */
+.start-card {
+  width: min(100%, 440px);
+  padding: 28px 26px 24px;
+}
+
+.home-play-btn {
+  width: min(100%, 240px);
+  padding: 14px 28px;
+  font-size: 18px;
+  margin-bottom: 18px;
+}
+
+.home-icon-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+
+.home-icon-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px 6px;
+  font-family: var(--font-pixel);
+  color: #e6ecff;
+  background: rgba(13, 17, 42, 0.78);
+  border: 2px solid #3c488f;
+  border-radius: 7px;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #0b0e24;
+  transition: transform 0.08s ease, background 0.14s ease, border-color 0.14s ease;
+}
+
+.home-icon-btn:hover {
+  background: #232c66;
+  border-color: var(--panel-highlight);
+}
+
+.home-icon-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #0b0e24;
+}
+
+.home-icon-btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.home-icon-glyph {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.home-icon-label {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+}
+
+/* Settings Modal */
+.settings-card,
+.controls-card {
+  width: min(100%, 480px);
+  max-height: 90dvh;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+}
+
+.settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 12px;
+  background: rgba(9, 12, 30, 0.72);
+  border: 2px solid #2e3773;
+  border-radius: 6px;
+}
+
+.settings-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 11px 12px;
+  background: rgba(9, 12, 30, 0.72);
+  border: 2px solid #2e3773;
+  border-radius: 6px;
+}
+
+.settings-row-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.settings-row-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.settings-toggle-btn {
+  padding: 8px 14px;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  font-weight: 700;
+  color: #16182c;
+  background: var(--success);
+  border: 2px solid #a6f5d2;
+  border-radius: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.settings-toggle-btn.muted {
+  color: var(--text-muted);
+  background: #1b214c;
+  border-color: #3f4b99;
+}
+
+.segmented-control {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.seg-btn {
+  padding: 8px 6px;
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: #161b42;
+  border: 2px solid #353f82;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.seg-btn:hover {
+  color: #ffffff;
+  background: #232b63;
+}
+
+.seg-btn.active {
+  color: #161326;
+  background: linear-gradient(180deg, #ffbe76 0%, #ff9f43 100%);
+  border-color: #ffe0b2;
+}
+
+.settings-summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+  background: rgba(9, 12, 30, 0.65);
+  border: 1px dashed #3f4b99;
+  border-radius: 6px;
+}
+
+.settings-summary strong {
+  color: var(--gold);
+}
+
+/* Controls Modal */
+.controls-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.controls-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 11px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #e4e9ff;
+  background: rgba(9, 12, 30, 0.72);
+  border: 2px solid #2e3773;
+  border-radius: 6px;
+}
+
+.controls-list strong {
+  color: var(--gold);
+  font-size: 12px;
+}
+
+@media (max-width: 780px) {
+  .start-card {
+    padding: 22px 16px 18px;
+  }
+
+  .home-icon-row {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .segmented-control {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-height: 520px) {
+  .start-card {
+    padding: 14px 18px;
+  }
+
+  .home-play-btn {
+    padding: 10px 22px;
+    font-size: 15px;
+    margin-bottom: 10px;
+  }
+
+  .home-icon-row {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  .home-icon-btn {
+    padding: 7px 4px;
+  }
+}
