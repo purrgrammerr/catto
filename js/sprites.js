@@ -75,6 +75,10 @@
     return c;
   }
 
+  function buildRedOutlinedSprite(key, matrix, palette) {
+    return buildOutlinedSpriteCanvas(key, matrix, palette, '#ff3b5c');
+  }
+
   function drawCached(ctx, canvas, x, y, w, h) {
     ctx.save();
     ctx.imageSmoothingEnabled = false;
@@ -1013,31 +1017,20 @@
 
     var isAerial = (type === 'bird' || type === 'bat' || type === 'plane' || type === 'ufo');
 
-    // Clear DANGER indicator so hazards are instantly distinguishable from friendly mice
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    var rx = Math.round(x);
-    var ry = Math.round(y);
-    var rw = Math.round(w);
-    var rh = Math.round(h);
-
-    if (isAerial) {
-      // Subtle crimson danger halo behind flying hazards
-      ctx.fillStyle = 'rgba(255, 65, 90, 0.22)';
-      ctx.beginPath();
-      ctx.arc(rx + rw * 0.5, ry + rh * 0.5, Math.max(rw, rh) * 0.58, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      // Crisp grounded shadow + subtle crimson base warning strip
-      ctx.fillStyle = 'rgba(15, 5, 10, 0.36)';
-      ctx.fillRect(rx - 2, ry + rh - 3, rw + 4, 6);
-      ctx.fillStyle = 'rgba(255, 70, 90, 0.65)';
-      ctx.fillRect(rx + 2, ry + rh - 2, rw - 4, 3);
+    // Grounded subtle shadow for ground hazards (no circle halo behind aerials!)
+    if (!isAerial) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = 'rgba(15, 5, 10, 0.32)';
+      ctx.fillRect(Math.round(x) - 2, Math.round(y + h) - 3, Math.round(w) + 4, 6);
+      ctx.restore();
     }
-    ctx.restore();
 
-    var sprite = buildSpriteCanvas('obs_' + type + '_' + frameIdx, data.frames[frameIdx], data.palette);
-    drawCached(ctx, sprite, x, y, w, h);
+    var mat = data.frames[frameIdx];
+    var sprite = buildRedOutlinedSprite('obs_red_' + (OBSTACLE_DATA[type] ? type : 'box') + '_' + frameIdx, mat, data.palette);
+    var padX = Math.max(2, Math.round(w / mat[0].length));
+    var padY = Math.max(2, Math.round(h / mat.length));
+    drawCached(ctx, sprite, x - padX, y - padY, w + padX * 2, h + padY * 2);
   }
 
   // =========================================================================
@@ -1828,15 +1821,18 @@
   };
 
   function drawSkiObstacle(ctx, x, y, w, h, type, animTime) {
-    var data = SKI_OBSTACLE_DATA[type] || SKI_OBSTACLE_DATA.pine;
+    var keyType = SKI_OBSTACLE_DATA[type] ? type : 'pine';
+    var data = SKI_OBSTACLE_DATA[keyType];
     // Clear blue snow drop-shadow underneath for crisp Up/Down readability
     ctx.save();
     ctx.fillStyle = 'rgba(28, 72, 128, 0.28)';
     ctx.fillRect(Math.round(x + w * 0.10), Math.round(y + h - 6), Math.round(w * 0.80), 8);
     ctx.restore();
 
-    var sprite = buildSpriteCanvas('ski_obs_' + (SKI_OBSTACLE_DATA[type] ? type : 'pine'), data.matrix, data.palette);
-    drawCached(ctx, sprite, x, y, w, h);
+    var sprite = buildRedOutlinedSprite('ski_obs_red_' + keyType, data.matrix, data.palette);
+    var padX = Math.max(2, Math.round(w / data.matrix[0].length));
+    var padY = Math.max(2, Math.round(h / data.matrix.length));
+    drawCached(ctx, sprite, x - padX, y - padY, w + padX * 2, h + padY * 2);
   }
 
   // Upgrade pixel icons (12x12) for Shop previews
@@ -1942,6 +1938,422 @@
     }
   }
 
+  // =========================================================================
+  // WINE CELLAR UNDERGROUND SCENE ("Vinný sklípek" for wine-growing countries)
+  // =========================================================================
+  function drawWineCellarScene(ctx, w, h, scrollX, time) {
+    var t = time || 0;
+    var groundH = 76;
+    var groundY = h - groundH;
+    var posMod = function (v, m) { return ((v % m) + m) % m; };
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+
+    // Warm dark wine-cellar brick backdrop
+    var grad = ctx.createLinearGradient(0, 0, 0, groundY);
+    grad.addColorStop(0, '#170a0d');
+    grad.addColorStop(0.5, '#2b1419');
+    grad.addColorStop(1, '#1f0f13');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, groundY);
+
+    // Subtle parallax cellar brick wall
+    var brickW = 44;
+    var bOff = posMod(scrollX * 0.22, brickW);
+    for (var row = 0; row < 8; row++) {
+      var by = 48 + row * 48;
+      if (by >= groundY) break;
+      var shift = (row % 2) * 22;
+      for (var bx = -bOff - shift; bx < w + brickW; bx += brickW) {
+        ctx.fillStyle = '#361920';
+        ctx.fillRect(Math.floor(bx), by, brickW - 4, 42);
+        ctx.fillStyle = '#45222a';
+        ctx.fillRect(Math.floor(bx) + 2, by + 2, brickW - 8, 4);
+      }
+    }
+
+    // Arched brick bays, oak wine barrels, wine bottle racks & warm lanterns
+    var bayPeriod = 260;
+    var bayOff = posMod(scrollX * 0.42, bayPeriod);
+    for (var sx = -bayOff; sx < w + bayPeriod; sx += bayPeriod) {
+      var ix = Math.floor(sx);
+
+      // Brick archway pillar
+      ctx.fillStyle = '#4a232b';
+      ctx.fillRect(ix, 26, 22, groundY - 26);
+      ctx.fillStyle = '#63323b';
+      ctx.fillRect(ix + 3, 26, 5, groundY - 26);
+      // Vaulted arch top curve
+      ctx.fillStyle = '#3d1c23';
+      ctx.fillRect(ix + 22, 26, bayPeriod - 22, 14);
+      ctx.fillRect(ix + 22, 40, 26, 12);
+      ctx.fillRect(ix + bayPeriod - 26, 40, 26, 12);
+
+      // Stacked oak wine barrels along back wall (left side of bay)
+      for (var b = 0; b < 2; b++) {
+        var barX = ix + 38 + b * 48;
+        var barY = groundY - 54;
+        ctx.fillStyle = '#24110b';
+        ctx.fillRect(barX - 2, barY - 2, 44, 56);
+        ctx.fillStyle = '#7d4826';
+        ctx.fillRect(barX, barY, 40, 52);
+        ctx.fillStyle = '#9e5d33';
+        ctx.fillRect(barX + 6, barY + 2, 10, 48);
+        // Iron barrel hoops
+        ctx.fillStyle = '#3b4254';
+        ctx.fillRect(barX, barY + 8, 40, 4);
+        ctx.fillRect(barX, barY + 38, 40, 4);
+        // Wooden wine spigot
+        ctx.fillStyle = '#d9b07a';
+        ctx.fillRect(barX + 18, barY + 24, 6, 4);
+      }
+
+      // Wooden wine bottle rack with ruby-red & golden-white bottles (right side of bay)
+      var rkX = ix + 150;
+      var rkY = groundY - 88;
+      ctx.fillStyle = '#472515';
+      ctx.fillRect(rkX, rkY, 82, 88);
+      ctx.fillStyle = '#24120b';
+      ctx.fillRect(rkX + 4, rkY + 4, 74, 80);
+      for (var shelf = 0; shelf < 3; shelf++) {
+        var shY = rkY + 26 + shelf * 26;
+        ctx.fillStyle = '#6b3a1f';
+        ctx.fillRect(rkX + 4, shY, 74, 4);
+        for (var bt = 0; bt < 5; bt++) {
+          var btX = rkX + 8 + bt * 14;
+          var isWhite = ((shelf + bt) % 3 === 0);
+          ctx.fillStyle = isWhite ? '#f0d060' : '#b81d38';
+          ctx.fillRect(btX, shY - 14, 8, 14);
+          ctx.fillStyle = '#2d4a32';
+          ctx.fillRect(btX + 2, shY - 19, 4, 6);
+          ctx.fillStyle = '#ffe8a8';
+          ctx.fillRect(btX + 1, shY - 10, 6, 4);
+        }
+      }
+
+      // Warm glowing hanging cellar lantern centered in arch
+      var lx = ix + Math.floor(bayPeriod * 0.5);
+      var ly = 56;
+      var glow = 0.14 + 0.03 * Math.sin(t * 2.5 + ix * 0.01);
+      ctx.fillStyle = 'rgba(255, 196, 92, ' + glow.toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.arc(lx, ly + 12, 58, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#4a352c';
+      ctx.fillRect(lx - 1, 36, 2, 16);
+      ctx.fillStyle = '#241410';
+      ctx.fillRect(lx - 6, ly - 4, 12, 4);
+      ctx.fillRect(lx - 6, ly + 12, 12, 4);
+      ctx.fillRect(lx - 5, ly, 10, 12);
+      ctx.fillStyle = '#ffb84d';
+      ctx.fillRect(lx - 3, ly + 1, 6, 10);
+      ctx.fillStyle = '#fff5bd';
+      ctx.fillRect(lx - 1, ly + 3, 2, 6);
+    }
+
+    // Dark vaulted ceiling band
+    ctx.fillStyle = '#12070a';
+    ctx.fillRect(0, 0, w, 30);
+
+    // Cozy cobblestone cellar floor (h - 76 .. h)
+    var tile = 36;
+    var gOff = posMod(scrollX, tile);
+    ctx.fillStyle = '#4d3238';
+    ctx.fillRect(0, groundY, w, 14);
+    ctx.fillStyle = '#704a52';
+    ctx.fillRect(0, groundY, w, 4);
+    ctx.fillStyle = '#29171b';
+    ctx.fillRect(0, groundY + 14, w, groundH - 14);
+    for (var gx = -gOff; gx < w + tile; gx += tile) {
+      var igx = Math.floor(gx);
+      ctx.fillStyle = '#614047';
+      ctx.fillRect(igx + 2, groundY + 4, 14, 8);
+      ctx.fillRect(igx + 18, groundY + 4, 16, 8);
+      ctx.fillStyle = '#825962';
+      ctx.fillRect(igx + 4, groundY + 4, 10, 2);
+      ctx.fillRect(igx + 20, groundY + 4, 12, 2);
+      ctx.fillStyle = '#3b2228';
+      ctx.fillRect(igx + 4, groundY + 26, 16, 10);
+      ctx.fillRect(igx + 24, groundY + 30, 10, 8);
+    }
+
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // TURKEY CAPPADOCIA HOT AIR BALLOON EASTER EGG SPRITES
+  // =========================================================================
+  var BALLOON_ITEM_PALETTE = {
+    'K': '#2b1420', 'R': '#ff4757', 'Y': '#ffd93d', 'C': '#38b6ff',
+    'W': '#ffffff', 'B': '#a86b38', 'D': '#6e401d'
+  };
+
+  var BALLOON_ITEM_MATRIX = [
+    '....KKKKKK....',
+    '..KKRRYYCCKK..',
+    '.KRRWYYCCWWRK.',
+    'KRRRYCCRRRYCCK',
+    'KRRRYCCRRRYCCK',
+    'KRRRYCCRRRYCCK',
+    '.KRRYYCCRRYYK.',
+    '..KKRRYYCCKK..',
+    '...KKRYYCKK...',
+    '....KKWWKK....',
+    '.....K..K.....',
+    '....KKKKKK....',
+    '....KBBBBK....',
+    '....KDDDDK....',
+    '.....KKKK.....'
+  ];
+
+  function drawBalloonItem(ctx, x, y, w, h, animTime) {
+    var t = animTime || 0;
+    var sprite = buildOutlinedSpriteCanvas('balloon_item_gold', BALLOON_ITEM_MATRIX, BALLOON_ITEM_PALETTE, '#fff08a');
+    var padX = Math.max(1, Math.round(w / 14));
+    var padY = Math.max(1, Math.round(h / 15));
+    drawCached(ctx, sprite, x - padX, y - padY, w + padX * 2, h + padY * 2);
+
+    // 2 tiny warm-gold sparkle pixels
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    var px = Math.max(2, Math.round(w / 14));
+    var phase = Math.floor(t * 6) % 2;
+    ctx.fillStyle = phase === 0 ? '#ffffff' : '#ffe066';
+    ctx.fillRect(Math.round(x + w * 0.08), Math.round(y + h * 0.08), px, px);
+    ctx.fillStyle = phase === 1 ? '#ffffff' : '#ffe066';
+    ctx.fillRect(Math.round(x + w * 0.88), Math.round(y + h * 0.14), px, px);
+    ctx.restore();
+  }
+
+  function drawBalloonCat(ctx, x, y, w, h, skin, accessory, animTime, hasTomcat) {
+    var t = animTime || 0;
+    var px = Math.max(2, Math.round(w / 20));
+    var cx = Math.round(x + w * 0.5);
+    var bx = Math.round(x - px * 2);
+    var by = Math.round(y + h * 0.36);
+    var bw = Math.round(w + px * 4);
+    var bh = Math.round(h * 0.64);
+
+    // Draw colorful hot air balloon envelope above the basket
+    var envW = Math.round(w * 1.18);
+    var envH = Math.round(h * 1.05);
+    var envX = Math.round(cx - envW * 0.5);
+    var envY = Math.round(y - envH + px * 2);
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+
+    // Suspension ropes from envelope to basket
+    ctx.fillStyle = '#5c3c24';
+    ctx.fillRect(bx + px * 2, envY + envH - px * 2, px, by - (envY + envH - px * 2) + px);
+    ctx.fillRect(bx + bw - px * 3, envY + envH - px * 2, px, by - (envY + envH - px * 2) + px);
+
+    // Warm burner flame flicker beneath envelope
+    var flameH = px * (2 + (Math.floor(t * 12) % 2));
+    ctx.fillStyle = '#ff7726';
+    ctx.fillRect(cx - px * 1.5, envY + envH - px, px * 3, flameH);
+    ctx.fillStyle = '#fff59d';
+    ctx.fillRect(cx - px * 0.5, envY + envH - px, px, Math.max(2, flameH - px));
+
+    // Balloon envelope silhouette (stepped pixel oval with vibrant vertical stripes)
+    var stripes = ['#ff4757', '#ffd93d', '#38b6ff', '#ff6b9d', '#ff4757'];
+    var stripeW = Math.ceil(envW / stripes.length);
+    for (var s = 0; s < stripes.length; s++) {
+      var sx = envX + s * stripeW;
+      var sw = Math.min(stripeW, envX + envW - sx);
+      var edgeTrim = (s === 0 || s === stripes.length - 1) ? px * 3 : (s === 1 || s === stripes.length - 2 ? px : 0);
+      ctx.fillStyle = '#2b1420';
+      ctx.fillRect(sx - 1, envY + edgeTrim - 1, sw + 2, envH - edgeTrim * 2 + 2);
+      ctx.fillStyle = stripes[s];
+      ctx.fillRect(sx, envY + edgeTrim, sw, envH - edgeTrim * 2);
+    }
+    // Specular pixel glint on upper left of balloon
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.fillRect(envX + px * 4, envY + px * 3, px * 3, px * 5);
+
+    // Basket back wall (behind cats)
+    ctx.fillStyle = '#472512';
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.restore();
+
+    // Draw player's cat (& Tomcat right beside her if active!) peeking happily out of the basket
+    if (hasTomcat) {
+      var miniW = Math.round(w * 0.68);
+      var miniH = Math.round(h * 0.68);
+      drawCat(ctx, bx + px, by - Math.round(miniH * 0.45), miniW, miniH, 'idle', t + 0.3, 'tomcat', 'none');
+      drawCat(ctx, bx + bw - miniW - px, by - Math.round(miniH * 0.48), miniW, miniH, 'idle', t, skin, accessory);
+    } else {
+      var catW = Math.round(w * 0.82);
+      var catH = Math.round(h * 0.82);
+      drawCat(ctx, Math.round(cx - catW * 0.5), by - Math.round(catH * 0.50), catW, catH, 'idle', t, skin, accessory);
+    }
+
+    // Woven wicker basket front rim (drawn over lower body so cats sit INSIDE!)
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#3b1e0c';
+    ctx.fillRect(bx - 2, by, bw + 4, bh + 2);
+    ctx.fillStyle = '#c48342';
+    ctx.fillRect(bx, by + 2, bw, bh - 2);
+    ctx.fillStyle = '#e6a863';
+    ctx.fillRect(bx, by + 2, bw, px * 2);
+    // Wicker cross-hatch texture
+    ctx.fillStyle = '#8c5524';
+    for (var wx = bx + px * 2; wx < bx + bw - px * 2; wx += px * 4) {
+      ctx.fillRect(wx, by + px * 3, px * 2, bh - px * 4);
+    }
+    ctx.restore();
+  }
+
+  function drawBalloonSkyScene(ctx, w, h, scrollX, time) {
+    var t = time || 0;
+    var posMod = function (v, m) { return ((v % m) + m) % m; };
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+
+    // Dreamy warm Cappadocia sunrise sky gradient
+    var grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, '#2a4d9c');
+    grad.addColorStop(0.35, '#a8648c');
+    grad.addColorStop(0.68, '#ffad66');
+    grad.addColorStop(1, '#ffe8a8');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Warm sunrise sun low on the horizon
+    var sunX = Math.floor(w * 0.78);
+    var sunY = Math.floor(h * 0.62);
+    ctx.fillStyle = 'rgba(255, 235, 140, 0.25)';
+    ctx.fillRect(sunX - 46, sunY - 46, 92, 92);
+    ctx.fillStyle = '#ffe478';
+    ctx.fillRect(sunX - 28, sunY - 28, 56, 56);
+    ctx.fillStyle = '#fff9cc';
+    ctx.fillRect(sunX - 18, sunY - 18, 36, 36);
+
+    // Soft sunrise pixel clouds
+    var cloudSpan = w + 240;
+    for (var c = 0; c < 5; c++) {
+      var cx = cloudSpan - posMod(scrollX * 0.14 + t * 10 + c * 240, cloudSpan) - 100;
+      var cy = 44 + (c % 3) * 86;
+      ctx.fillStyle = '#ffd9b8';
+      ctx.fillRect(Math.floor(cx + 12), cy, 48, 12);
+      ctx.fillRect(Math.floor(cx), cy + 10, 72, 14);
+      ctx.fillStyle = '#f2a88d';
+      ctx.fillRect(Math.floor(cx + 6), cy + 20, 60, 6);
+    }
+
+    // Calm colorful background Cappadocia hot air balloons drifting slowly
+    var bgCols = ['#ff5c77', '#38b6ff', '#ffd93d', '#9b5de5', '#2ec4b6'];
+    for (var b = 0; b < 5; b++) {
+      var bx = w - posMod(scrollX * 0.18 + t * 9 + b * 220, w + 120) + 40;
+      var by = 80 + (b % 3) * 110 + Math.floor(Math.sin(t * 1.4 + b) * 8);
+      ctx.fillStyle = bgCols[b];
+      ctx.fillRect(Math.floor(bx), by, 22, 22);
+      ctx.fillRect(Math.floor(bx + 4), by - 4, 14, 4);
+      ctx.fillStyle = '#fff5d6';
+      ctx.fillRect(Math.floor(bx + 5), by + 22, 12, 4);
+      ctx.fillStyle = '#7d4e2d';
+      ctx.fillRect(Math.floor(bx + 8), by + 28, 6, 5);
+    }
+
+    // Distant Cappadocia fairy-chimney & golden canyon horizon along bottom
+    var horY = h - 54;
+    ctx.fillStyle = '#b56e3b';
+    ctx.fillRect(0, horY, w, 54);
+    ctx.fillStyle = '#d98c4a';
+    ctx.fillRect(0, horY, w, 6);
+    var chimPeriod = 130;
+    var chOff = posMod(scrollX * 0.30, chimPeriod);
+    for (var kx = -chOff; kx < w + chimPeriod; kx += chimPeriod) {
+      var ikx = Math.floor(kx);
+      ctx.fillStyle = '#a85e30';
+      ctx.fillRect(ikx + 20, horY - 26, 22, 26);
+      ctx.fillStyle = '#7a3f1d';
+      ctx.fillRect(ikx + 16, horY - 34, 30, 10);
+      ctx.fillStyle = '#c47540';
+      ctx.fillRect(ikx + 76, horY - 18, 18, 18);
+      ctx.fillStyle = '#8c4b23';
+      ctx.fillRect(ikx + 72, horY - 24, 26, 8);
+    }
+
+    ctx.restore();
+  }
+
+  var BALLOON_OBSTACLE_DATA = {
+    storm_cloud: {
+      palette: {
+        'K': '#161a2b', 'D': '#38415c', 'G': '#5a6685', 'L': '#808eb0', 'Y': '#ffe047', 'W': '#ffffff'
+      },
+      frames: [
+        [
+          '....KKKKKK....',
+          '..KKLLGGLLKK..',
+          '.KLLGGGGGGDDK.',
+          'KLGGGGDDDDDDDK',
+          'KDDDDDDDDDDDDK',
+          '.KKKKKKKKKKKK.',
+          '.....KYYK.....',
+          '....KWWYK.....',
+          '.....KKYK.....',
+          '......KK......'
+        ],
+        [
+          '....KKKKKK....',
+          '..KKLLGGLLKK..',
+          '.KLLGGGGGGDDK.',
+          'KLGGGGDDDDDDDK',
+          'KDDDDDDDDDDDDK',
+          '.KKKKKKKKKKKK.',
+          '......KYYK....',
+          '.....KYYWK....',
+          '......KYYK....',
+          '.......KK.....'
+        ]
+      ]
+    },
+    sky_bird: {
+      palette: {
+        'K': '#14121c', 'B': '#2d293b', 'L': '#524b69', 'Y': '#ffb830', 'W': '#ffffff', 'R': '#ff4757'
+      },
+      frames: [
+        [
+          '.....KKKK.....',
+          '....KLLLLK....',
+          '...KBBBBBK....',
+          '.KKKBBBBBK....',
+          'KYYKBBBBBBKK..',
+          '.KKKBBBBBBBBK.',
+          '...KBBBBBBBBBK',
+          '....KKKKKKKKK.'
+        ],
+        [
+          '..............',
+          '.KKK..........',
+          'KYYKBBBBBBKK..',
+          '.KKKBBLLBBBBK.',
+          '...KBBLLBBBBBK',
+          '....KKBBKKKKK.',
+          '.....KBBK.....',
+          '......KK......'
+        ]
+      ]
+    }
+  };
+
+  function drawBalloonObstacle(ctx, x, y, w, h, type, animTime) {
+    var t = animTime || 0;
+    var keyType = BALLOON_OBSTACLE_DATA[type] ? type : 'storm_cloud';
+    var data = BALLOON_OBSTACLE_DATA[keyType];
+    var frameIdx = Math.floor(t * 7) % data.frames.length;
+    var mat = data.frames[frameIdx];
+    var sprite = buildRedOutlinedSprite('bal_obs_red_' + keyType + '_' + frameIdx, mat, data.palette);
+    var padX = Math.max(2, Math.round(w / mat[0].length));
+    var padY = Math.max(2, Math.round(h / mat.length));
+    drawCached(ctx, sprite, x - padX, y - padY, w + padX * 2, h + padY * 2);
+  }
+
   window.Catto.Sprites = {
     drawCat: drawCat,
     drawMouse: drawMouse,
@@ -1954,10 +2366,15 @@
     drawCatHouse: drawCatHouse,
     drawBurrowEntrance: drawBurrowEntrance,
     drawUndergroundScene: drawUndergroundScene,
+    drawWineCellarScene: drawWineCellarScene,
     drawSkiItem: drawSkiItem,
     drawSkiingCat: drawSkiingCat,
     drawSkiSlopeScene: drawSkiSlopeScene,
     drawSkiObstacle: drawSkiObstacle,
+    drawBalloonItem: drawBalloonItem,
+    drawBalloonCat: drawBalloonCat,
+    drawBalloonSkyScene: drawBalloonSkyScene,
+    drawBalloonObstacle: drawBalloonObstacle,
     renderPreviewDataUrl: renderPreviewDataUrl
   };
 })();

@@ -157,12 +157,17 @@
     this.butterflyCarryStartY = 0;
     this.butterflyCarryTargetY = 0;
     this.undergroundTimer = 0;
+    this.undergroundStyle = 'tunnel';
     this.skiTimer = 0;
     this.skiSpawnTimer = randRange(11.0, 16.0);
     this.skiObstacleTimer = 0.8;
     this.skiSteerUp = false;
     this.skiSteerDown = false;
     this.skiTargetY = 240;
+    this.balloonTimer = 0;
+    this.balloonSpawnTimer = randRange(11.0, 15.0);
+    this.balloonObstacleTimer = 0.9;
+    this.balloonTargetY = 220;
     this.reunion = { active: false, timer: 0, duration: 4.2, approachDuration: 2.35, startHouseX: 0, houseX: 0, tomcatX: 0, bonusAwarded: false };
     this.lastObstacleWasAerial = false;
 
@@ -203,6 +208,8 @@
     this.burrows = [];
     this.skiItems = [];
     this.skiObstacles = [];
+    this.balloonItems = [];
+    this.balloonObstacles = [];
     this.powerups = [];
     this.butterflies = [];
     this.particles = [];
@@ -315,6 +322,8 @@
     this.burrows = [];
     this.skiItems = [];
     this.skiObstacles = [];
+    this.balloonItems = [];
+    this.balloonObstacles = [];
     this.powerups = [];
     this.butterflies = [];
     this.particles = [];
@@ -333,12 +342,17 @@
     this.lastRunReward = null;
     this.butterflyCarryTimer = 0;
     this.undergroundTimer = 0;
+    this.undergroundStyle = 'tunnel';
     this.skiTimer = 0;
     this.skiSpawnTimer = randRange(11.0, 16.0);
     this.skiObstacleTimer = 0.8;
     this.skiSteerUp = false;
     this.skiSteerDown = false;
     this.skiTargetY = 240;
+    this.balloonTimer = 0;
+    this.balloonSpawnTimer = randRange(11.0, 15.0);
+    this.balloonObstacleTimer = 0.9;
+    this.balloonTargetY = 220;
     this.reunion = { active: false, timer: 0, duration: 2.6, houseX: 0, tomcatX: 0, bonusAwarded: false };
     this.lastObstacleWasAerial = false;
     this.syncAppearanceFromMeta();
@@ -426,6 +440,12 @@
       return;
     }
 
+    if (this.balloonTimer > 0) {
+      this.skiSteerUp = true;
+      this.balloonTargetY = Math.max(75, this.cat.y - 52);
+      return;
+    }
+
     this.cat.jumpHeld = true;
     this.cat.jumpBufferTimer = this.JUMP_BUFFER_TIME;
     this.tryExecuteJump();
@@ -434,7 +454,7 @@
   GameEngine.prototype.releaseJump = function () {
     this.skiSteerUp = false;
     this.cat.jumpHeld = false;
-    if (this.state === 'playing' && this.skiTimer <= 0 && this.cat.vy < -280) {
+    if (this.state === 'playing' && this.skiTimer <= 0 && this.balloonTimer <= 0 && this.cat.vy < -280) {
       this.cat.vy *= this.SHORT_HOP_CUT;
     }
   };
@@ -446,6 +466,12 @@
     if (this.skiTimer > 0) {
       this.skiSteerDown = true;
       this.skiTargetY = Math.min(this.height - 90 - this.cat.h, this.cat.y + 54);
+      return;
+    }
+
+    if (this.balloonTimer > 0) {
+      this.skiSteerDown = true;
+      this.balloonTargetY = Math.min(this.height - 105 - this.cat.h, this.cat.y + 52);
       return;
     }
 
@@ -655,6 +681,7 @@
     var groundY = this.getGroundY();
 
     this.undergroundTimer = 16.0;
+    this.undergroundStyle = (this.config && this.config.isWineRegion) ? 'wine' : 'tunnel';
     this.butterflyCarryTimer = 0;
     this.burrows = [];
     this.obstacles = [];
@@ -678,8 +705,13 @@
       this.spawnSingleMouse(this.cat.x + 220 + i * 56, groundY - 28, i === 4);
     }
 
-    this.showLevelBanner(this.level, 'DOLNÍ CHODBA! 🐾', 'Klidná podzemní zkratka plná myšek!', 1.5);
-    this.showSpeech('Podzemí! 🐾', 1.2);
+    if (this.undergroundStyle === 'wine') {
+      this.showLevelBanner(this.level, 'VINNÝ SKLÍPEK! 🍇', 'Útulný vinný sklípek plný myšek!', 1.6);
+      this.showSpeech('Vinný sklípek!', 1.2);
+    } else {
+      this.showLevelBanner(this.level, 'DOLNÍ CHODBA! 🐾', 'Klidná podzemní zkratka plná myšek!', 1.5);
+      this.showSpeech('Podzemí! 🐾', 1.2);
+    }
     this.spawnSparkles(this.cat.x + 28, this.cat.y + 24, 14, '#ffd95a');
     if (this.audio && typeof this.audio.playBounce === 'function') {
       this.audio.playBounce();
@@ -710,11 +742,15 @@
       this.skiSteerUp = !!pressed;
       if (pressed && this.skiTimer > 0) {
         this.skiTargetY = Math.max(90, this.cat.y - 48);
+      } else if (pressed && this.balloonTimer > 0) {
+        this.balloonTargetY = Math.max(75, this.cat.y - 48);
       }
     } else if (dir === 'down') {
       this.skiSteerDown = !!pressed;
       if (pressed && this.skiTimer > 0) {
         this.skiTargetY = Math.min(this.height - 90 - this.cat.h, this.cat.y + 48);
+      } else if (pressed && this.balloonTimer > 0) {
+        this.balloonTargetY = Math.min(this.height - 105 - this.cat.h, this.cat.y + 48);
       }
     }
   };
@@ -966,6 +1002,245 @@
     this.notifyHUD();
   };
 
+  // --- Turkey Cappadocia Hot Air Balloon Easter Egg (STRICT: TR ONLY) ---
+
+  GameEngine.prototype.triggerBalloonMode = function () {
+    if (this.state !== 'playing' || this.reunion.active) return;
+    this.enterBalloonMode();
+  };
+
+  GameEngine.prototype.enterBalloonMode = function () {
+    if (this.state !== 'playing' || this.reunion.active || this.balloonTimer > 0) return;
+
+    this.balloonTimer = 12.0;
+    this.skiTimer = 0;
+    this.undergroundTimer = 0;
+    this.butterflyCarryTimer = 0;
+    this.obstacles = [];
+    this.platforms = [];
+    this.bouncePads = [];
+    this.burrows = [];
+    this.butterflies = [];
+    this.skiItems = [];
+    this.skiObstacles = [];
+    this.balloonItems = [];
+    this.balloonObstacles = [];
+
+    this.cat.y = Math.round(this.height * 0.44);
+    this.balloonTargetY = this.cat.y;
+    this.cat.vy = 0;
+    this.cat.onGround = false;
+    this.cat.onPlatform = null;
+    this.cat.jumpsUsed = 0;
+    this.cat.invulnTimer = Math.max(this.cat.invulnTimer, 1.1);
+    this.skiSteerUp = false;
+    this.skiSteerDown = false;
+    this.balloonObstacleTimer = 0.95;
+    this.mouseTimer = 0.65;
+
+    this.showLevelBanner(this.level, 'LET BALÓNEM! 🎈', 'Prolétej mezi překážkami šipkami ↑ / ↓!', 2.0);
+    this.showSpeech('Letíme! 🎈', 1.3);
+    this.spawnSparkles(this.cat.x + 28, this.cat.y + 18, 18, '#ffd95a');
+    if (this.audio) {
+      if (typeof this.audio.playBounce === 'function') {
+        this.audio.playBounce();
+      } else {
+        this.audio.playLevelUp();
+      }
+    }
+    this.notifyHUD();
+  };
+
+  GameEngine.prototype.exitBalloonMode = function () {
+    this.balloonTimer = 0;
+    this.balloonObstacles = [];
+    this.skiSteerUp = false;
+    this.skiSteerDown = false;
+    this.balloonSpawnTimer = randRange(12.0, 16.0);
+
+    var groundY = this.getGroundY();
+    this.cat.y = groundY - this.cat.h;
+    this.cat.vy = -300;
+    this.cat.onGround = false;
+    this.cat.onPlatform = null;
+    this.cat.jumpsUsed = 1;
+    this.cat.invulnTimer = Math.max(this.cat.invulnTimer, 1.6);
+    this.obstacles = [];
+    this.obstacleTimer = 1.8;
+
+    this.score += 150;
+    this.checkBestScore();
+    this.spawnConfetti(24);
+    this.addFloatingText(this.cat.x + 30, this.cat.y - 18, '+150 ★ SKVĚLÝ LET!', '#ffd95a', 1.45);
+    if (this.audio) {
+      this.audio.playLevelUp();
+    }
+    this.notifyHUD();
+  };
+
+  GameEngine.prototype.spawnBalloonItem = function () {
+    // STRICT: Hot Air Balloon collectible ONLY spawns in Turkey ('TR')!
+    if (!this.config || this.config.countryCode !== 'TR') return;
+    var groundY = this.getGroundY();
+    var y = groundY - randRange(78, 140);
+    this.balloonItems.push({
+      x: this.width + 65,
+      y: y,
+      baseY: y,
+      w: 38,
+      h: 48,
+      phase: Math.random() * Math.PI * 2
+    });
+    this.balloonSpawnTimer = randRange(11.0, 15.0);
+  };
+
+  GameEngine.prototype.updateBalloonItems = function (dt, speed) {
+    var catBox = { x: this.cat.x - 4, y: this.cat.y - 4, w: this.cat.w + 8, h: this.cat.h + 8 };
+    for (var i = this.balloonItems.length - 1; i >= 0; i--) {
+      var bl = this.balloonItems[i];
+      bl.x -= speed * dt;
+      bl.y = bl.baseY + Math.sin(this.time * 3.8 + bl.phase) * 7;
+      if (bl.x + bl.w < -60) {
+        this.balloonItems.splice(i, 1);
+        continue;
+      }
+      if (this.rectsOverlap(catBox, bl)) {
+        this.balloonItems.splice(i, 1);
+        this.enterBalloonMode();
+        return;
+      }
+    }
+  };
+
+  GameEngine.prototype.spawnBalloonObstacle = function () {
+    var type = Math.random() < 0.55 ? 'storm_cloud' : 'sky_bird';
+    var w = type === 'storm_cloud' ? 66 : 50;
+    var h = type === 'storm_cloud' ? 42 : 34;
+    var minY = 78;
+    var maxY = this.height - 110 - h;
+    var laneY = randRange(minY, maxY);
+
+    this.balloonObstacles.push({
+      type: type,
+      x: this.width + 52,
+      y: laneY,
+      w: w,
+      h: h
+    });
+
+    // Spawn floating bonus mouse in a safe flight lane!
+    if (Math.random() < 0.78) {
+      var safeY = laneY > this.height * 0.48 ? randRange(88, laneY - 62) : randRange(laneY + h + 30, this.height - 125);
+      if (safeY >= 82 && safeY <= this.height - 120) {
+        this.spawnSingleMouse(this.width + 95, safeY, Math.random() < 0.28);
+      }
+    }
+
+    this.balloonObstacleTimer = randRange(0.85, 1.35);
+  };
+
+  GameEngine.prototype.updateBalloonMode = function (dt) {
+    var flySpeed = Math.max(290, (this.config && this.config.speed ? this.config.speed : 280) * 1.05);
+    this.scrollX += flySpeed * dt;
+    var feverMult = this.feverTimer > 0 ? 2 : 1;
+    this.score += ((flySpeed * dt) / 30) * feverMult;
+    this.checkBestScore();
+
+    if (this.cat.invulnTimer > 0) this.cat.invulnTimer = Math.max(0, this.cat.invulnTimer - dt);
+    if (this.cat.hurtAnimTimer > 0) this.cat.hurtAnimTimer = Math.max(0, this.cat.hurtAnimTimer - dt);
+    if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+    if (this.levelBannerTimer > 0) this.levelBannerTimer = Math.max(0, this.levelBannerTimer - dt);
+    if (this.speechBubble.timer > 0) this.speechBubble.timer = Math.max(0, this.speechBubble.timer - dt);
+    if (this.feverTimer > 0) {
+      this.feverTimer = Math.max(0, this.feverTimer - dt);
+      this.feverCharge = (this.feverTimer / this.FEVER_DURATION) * 100;
+    }
+
+    // Smooth Up / Down balloon steering
+    var minY = 75;
+    var maxY = this.height - 105 - this.cat.h;
+    var steerSpeed = 320;
+    if (this.skiSteerUp && !this.skiSteerDown) {
+      this.cat.y -= steerSpeed * dt;
+      this.balloonTargetY = this.cat.y;
+    } else if (this.skiSteerDown && !this.skiSteerUp) {
+      this.cat.y += steerSpeed * dt;
+      this.balloonTargetY = this.cat.y;
+    } else {
+      this.cat.y += (this.balloonTargetY - this.cat.y) * Math.min(1, dt * 9);
+    }
+    if (this.cat.y < minY) { this.cat.y = minY; this.balloonTargetY = minY; }
+    if (this.cat.y > maxY) { this.cat.y = maxY; this.balloonTargetY = maxY; }
+    this.cat.vy = 0;
+
+    // Warm burner sparkle puffs
+    if (Math.random() < 0.35) {
+      this.particles.push({
+        x: this.cat.x + 22,
+        y: this.cat.y - 6,
+        vx: -flySpeed * 0.25 + randRange(-15, 10),
+        vy: randRange(-35, -10),
+        size: 4,
+        color: '#ffd95a',
+        life: 0.32,
+        maxLife: 0.32,
+        gravity: -20
+      });
+    }
+
+    // Spawn & update red-outlined balloon sky obstacles
+    this.balloonObstacleTimer -= dt;
+    if (this.balloonObstacleTimer <= 0) {
+      this.spawnBalloonObstacle();
+    }
+
+    var catBox = {
+      x: this.cat.x + 4,
+      y: this.cat.y - 10,
+      w: this.cat.w - 8,
+      h: this.cat.h + 10
+    };
+    for (var i = this.balloonObstacles.length - 1; i >= 0; i--) {
+      var o = this.balloonObstacles[i];
+      o.x -= flySpeed * dt;
+      if (o.x + o.w < -80) {
+        this.balloonObstacles.splice(i, 1);
+        continue;
+      }
+      var ox = o.w * 0.18;
+      var oy = o.h * 0.18;
+      var oBox = { x: o.x + ox, y: o.y + oy, w: o.w - ox * 2, h: o.h - oy * 2 };
+      if (this.rectsOverlap(catBox, oBox)) {
+        if (this.feverTimer > 0) {
+          this.score += 25;
+          this.checkBestScore();
+          this.spawnSparkles(o.x + o.w * 0.5, o.y + o.h * 0.5, 14, '#ffd95a');
+          this.addFloatingText(o.x + o.w * 0.5, o.y - 8, '+25 RUSH!', '#ffd95a', 0.9);
+          this.balloonObstacles.splice(i, 1);
+          continue;
+        }
+        if (this.cat.invulnTimer <= 0) {
+          this.handlePlayerHit();
+          if (this.state === 'gameover') return;
+        }
+      }
+    }
+
+    // Update floating bonus mice
+    this.updateMice(dt, flySpeed);
+    this.updateParticles(dt);
+    this.updateFloatingTexts(dt);
+
+    // Countdown balloon mode
+    this.balloonTimer = Math.max(0, this.balloonTimer - dt);
+    if (this.balloonTimer === 0) {
+      this.exitBalloonMode();
+      return;
+    }
+
+    this.notifyHUD();
+  };
+
   GameEngine.prototype.getMetaBonuses = function () {
     if (this.meta && typeof this.meta.getUpgradeBonuses === 'function') {
       return this.meta.getUpgradeBonuses();
@@ -1187,6 +1462,12 @@
     // Secret Alpine Skiing Easter Egg update
     if (this.skiTimer > 0) {
       this.updateSkiMode(dt);
+      return;
+    }
+
+    // Secret Turkey Hot Air Balloon Easter Egg update
+    if (this.balloonTimer > 0) {
+      this.updateBalloonMode(dt);
       return;
     }
 
@@ -1416,6 +1697,14 @@
           this.spawnSkiItem();
         }
       }
+
+      // STRICT: Secret Hot Air Balloon collectible ONLY spawns in Turkey ('TR')!
+      if (this.config && this.config.countryCode === 'TR') {
+        this.balloonSpawnTimer -= dt;
+        if (this.balloonSpawnTimer <= 0) {
+          this.spawnBalloonItem();
+        }
+      }
     }
 
     // Spawn obstacles
@@ -1462,6 +1751,7 @@
     this.updatePowerups(dt, speed);
     this.updateButterflies(dt, speed);
     this.updateSkiItems(dt, speed);
+    this.updateBalloonItems(dt, speed);
 
     // Update particles & floating texts
     this.updateParticles(dt);
@@ -2418,9 +2708,77 @@
       return;
     }
 
-    // 1 & 2. Biome background + ground with natural horizontal world-seam wipe (OR cozy Underground Tunnel!)
+    // 0b. Special Secret Turkey Hot Air Balloon Easter Egg Scene!
+    if (this.balloonTimer > 0) {
+      if (this.sprites && typeof this.sprites.drawBalloonSkyScene === 'function') {
+        this.sprites.drawBalloonSkyScene(ctx, w, h, this.scrollX, this.time);
+      } else {
+        ctx.fillStyle = '#ffbe76';
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      for (var bmIdx = 0; bmIdx < this.mice.length; bmIdx++) {
+        var bm = this.mice[bmIdx];
+        if (this.sprites && typeof this.sprites.drawMouse === 'function') {
+          this.sprites.drawMouse(ctx, Math.round(bm.x), Math.round(bm.y), bm.w, bm.h, bm.isGolden, this.time);
+        }
+      }
+
+      for (var boIdx = 0; boIdx < this.balloonObstacles.length; boIdx++) {
+        var bo = this.balloonObstacles[boIdx];
+        if (this.sprites && typeof this.sprites.drawBalloonObstacle === 'function') {
+          this.sprites.drawBalloonObstacle(ctx, Math.round(bo.x), Math.round(bo.y), bo.w, bo.h, bo.type, this.time);
+        }
+      }
+
+      var showBalCat = !(this.cat.invulnTimer > 0 && Math.floor(this.cat.invulnTimer * 14) % 2 !== 0);
+      if (showBalCat && this.sprites && typeof this.sprites.drawBalloonCat === 'function') {
+        this.sprites.drawBalloonCat(
+          ctx,
+          Math.round(this.cat.x - 10),
+          Math.round(this.cat.y - 26),
+          76,
+          86,
+          this.catSkin,
+          this.catAccessory,
+          this.time,
+          this.tomcat.active
+        );
+      }
+
+      for (var bp2 = 0; bp2 < this.particles.length; bp2++) {
+        var p2 = this.particles[bp2];
+        ctx.globalAlpha = Math.max(0, Math.min(1, p2.life / p2.maxLife));
+        ctx.fillStyle = p2.color;
+        ctx.fillRect(Math.round(p2.x), Math.round(p2.y), p2.size, p2.size);
+      }
+      ctx.globalAlpha = 1;
+      ctx.font = 'bold 18px Consolas, "Courier New", monospace';
+      ctx.textAlign = 'center';
+      for (var bf2 = 0; bf2 < this.floatingTexts.length; bf2++) {
+        var ft2 = this.floatingTexts[bf2];
+        ctx.globalAlpha = Math.max(0, Math.min(1, ft2.life / ft2.maxLife));
+        ctx.fillStyle = '#090b1a';
+        ctx.fillText(ft2.text, Math.round(ft2.x) + 2, Math.round(ft2.y) + 2);
+        ctx.fillStyle = ft2.color;
+        ctx.fillText(ft2.text, Math.round(ft2.x), Math.round(ft2.y));
+      }
+      ctx.globalAlpha = 1;
+      ctx.textAlign = 'left';
+      if (this.levelBannerTimer > 0 && this.state === 'playing') {
+        this.renderLevelBanner(ctx);
+      }
+      ctx.restore();
+      return;
+    }
+
+    // 1 & 2. Biome background + ground with natural horizontal world-seam wipe (OR cozy Underground Tunnel / Wine Cellar!)
     if (this.undergroundTimer > 0 && this.sprites && typeof this.sprites.drawUndergroundScene === 'function') {
-      this.sprites.drawUndergroundScene(ctx, w, h, this.scrollX, this.time);
+      if (this.undergroundStyle === 'wine' && typeof this.sprites.drawWineCellarScene === 'function') {
+        this.sprites.drawWineCellarScene(ctx, w, h, this.scrollX, this.time);
+      } else {
+        this.sprites.drawUndergroundScene(ctx, w, h, this.scrollX, this.time);
+      }
       // Draw approaching bright sunlit exit shaft during the last 2.2 seconds underground!
       if (this.undergroundTimer <= 2.2) {
         var exitProg = 1 - (this.undergroundTimer / 2.2);
@@ -2576,6 +2934,12 @@
       var sk = this.skiItems[skIdx];
       if (this.sprites && typeof this.sprites.drawSkiItem === 'function') {
         this.sprites.drawSkiItem(ctx, Math.round(sk.x), Math.round(sk.y), sk.w, sk.h, this.time);
+      }
+    }
+    for (var blIdx = 0; blIdx < this.balloonItems.length; blIdx++) {
+      var bl = this.balloonItems[blIdx];
+      if (this.sprites && typeof this.sprites.drawBalloonItem === 'function') {
+        this.sprites.drawBalloonItem(ctx, Math.round(bl.x), Math.round(bl.y), bl.w, bl.h, this.time);
       }
     }
 
@@ -2848,9 +3212,13 @@
       tomcatActive: this.tomcat.active,
       reunionActive: this.reunion.active,
       undergroundActive: this.undergroundTimer > 0,
+      undergroundStyle: this.undergroundStyle,
       undergroundTimer: this.undergroundTimer,
+      isWineRegion: !!(this.config && this.config.isWineRegion),
       skiActive: this.skiTimer > 0,
       skiTimer: this.skiTimer,
+      balloonActive: this.balloonTimer > 0,
+      balloonTimer: this.balloonTimer,
       butterflyCarryActive: this.butterflyCarryTimer > 0,
       catSkin: this.catSkin,
       catAccessory: this.catAccessory,

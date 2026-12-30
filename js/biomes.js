@@ -1660,6 +1660,12 @@
     };
   }
 
+  var WINE_COUNTRIES = {
+    CZ: true, SK: true, IT: true, FR: true, ES: true, PT: true,
+    AT: true, DE: true, HU: true, HR: true, GR: true, RO: true,
+    BG: true, AR: true, CL: true, ZA: true, AU: true, NZ: true, US: true
+  };
+
   var LEVELS = COUNTRY_SPECS.map(function (spec, idx) {
     var lvl = idx + 1;
     var renderers = createCountryRenderer(spec);
@@ -1680,6 +1686,7 @@
       lat: spec.lat,
       lon: spec.lon,
       isMountain: !!spec.isMountain,
+      isWineRegion: !!WINE_COUNTRIES[spec.code],
       miceGoal: miceGoal,
       speed: speed,
       spawnIntervalMin: spawnMin,
@@ -1711,6 +1718,7 @@
         lat: base.lat,
         lon: base.lon,
         isMountain: base.isMountain,
+        isWineRegion: !!base.isWineRegion,
         miceGoal: base.miceGoal,
         speed: base.speed,
         spawnIntervalMin: base.spawnIntervalMin,
@@ -1744,6 +1752,7 @@
       lat: tmpl.lat,
       lon: tmpl.lon,
       isMountain: tmpl.isMountain,
+      isWineRegion: !!tmpl.isWineRegion,
       miceGoal: 68,
       speed: Math.min(485, 465 + extra * 4),
       spawnIntervalMin: 0.88,

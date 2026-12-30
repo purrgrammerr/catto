@@ -238,6 +238,7 @@
 
       if (hudStatus) {
         var badges = [];
+        if (st.balloonActive) badges.push('🎈 Balón ' + Math.ceil(st.balloonTimer) + 's');
         if (st.skiActive) badges.push('🎿 Lyže ' + Math.ceil(st.skiTimer) + 's');
         if (st.feverActive) badges.push('MŇAU RUSH!');
         if (st.comboMult > 1) badges.push('×' + st.comboMult);
