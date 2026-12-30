@@ -175,6 +175,10 @@
     this.surfTargetY = 240;
     this.easterEggCooldown = 0;
     this.nextEasterEggHigh = true;
+    this.devTourActive = false;
+    this.devTourPaused = false;
+    this.devTourTimer = 0;
+    this.DEV_TOUR_STEP_SEC = 4.5;
     this.reunion = { active: false, timer: 0, duration: 4.2, approachDuration: 2.35, startHouseX: 0, houseX: 0, tomcatX: 0, bonusAwarded: false, choiceHandled: false, awaitingChoice: false, chosenWithTomcat: true };
     this.lastObstacleWasAerial = false;
 
@@ -371,6 +375,10 @@
     this.surfTargetY = 240;
     this.easterEggCooldown = 0;
     this.nextEasterEggHigh = true;
+    this.devTourActive = false;
+    this.devTourPaused = false;
+    this.devTourTimer = 0;
+    this.DEV_TOUR_STEP_SEC = 4.5;
     this.reunion = { active: false, timer: 0, duration: 4.2, approachDuration: 2.35, startHouseX: 0, houseX: 0, tomcatX: 0, bonusAwarded: false, choiceHandled: false, awaitingChoice: false, chosenWithTomcat: true };
     this.lastObstacleWasAerial = false;
     this.syncAppearanceFromMeta();
@@ -555,7 +563,76 @@
 
   GameEngine.prototype.triggerNextLevel = function () {
     if (this.state !== 'playing') return;
+    if (this.devTourActive) {
+      this.devTourStep(1);
+      return;
+    }
     this.advanceLevel();
+  };
+
+  GameEngine.prototype.startDevTour = function () {
+    if (this.audio) {
+      this.audio.unlock();
+      this.audio.playClick();
+      if (typeof this.audio.stopMusic === 'function') this.audio.stopMusic();
+    }
+    this.resetGame();
+    this.devTourActive = true;
+    this.devTourPaused = false;
+    this.devTourTimer = 0;
+    this.state = 'playing';
+    this.cat.invulnTimer = 0;
+    this.showLevelBanner(this.config.level, this.config.name, this.config.subtitle, 1.8);
+    this.notifyStateChange();
+    this.notifyHUD();
+  };
+
+  GameEngine.prototype.devTourStep = function (delta) {
+    if (!this.devTourActive) return;
+    var maxLvl = (this.biomes && Array.isArray(this.biomes.LEVELS)) ? this.biomes.LEVELS.length : 51;
+    var nextLvl = Math.max(1, Math.min(maxLvl, this.level + (delta || 0)));
+    if (nextLvl === this.level) return;
+
+    this.prevConfig = this.config;
+    this.biomeSplitX = this.width;
+    this.level = nextLvl;
+    this.config = this.getSafeConfig(this.level);
+    this.devTourTimer = 0;
+    this.cat.y = this.getGroundY() - this.cat.h;
+    this.cat.vy = 0;
+    this.cat.onGround = true;
+    this.cat.invulnTimer = 0;
+
+    this.showLevelBanner(this.level, this.config.name, this.config.subtitle, 1.8);
+    this.notifyHUD();
+  };
+
+  GameEngine.prototype.toggleDevTourPause = function () {
+    if (!this.devTourActive) return;
+    this.devTourPaused = !this.devTourPaused;
+    this.notifyHUD();
+  };
+
+  GameEngine.prototype.stopDevTour = function () {
+    if (!this.devTourActive) return;
+    this.devTourActive = false;
+    this.devTourPaused = false;
+    this.devTourTimer = 0;
+    this.prevConfig = null;
+    this.biomeSplitX = 0;
+    this.level = 1;
+    this.config = this.getSafeConfig(1);
+    this.state = 'start';
+    this.cat.y = this.getGroundY() - this.cat.h;
+    this.cat.vy = 0;
+    this.cat.onGround = true;
+    this.cat.invulnTimer = 0;
+    this.levelBannerTimer = 0;
+    if (this.audio && typeof this.audio.stopMusic === 'function') {
+      this.audio.stopMusic();
+    }
+    this.notifyStateChange();
+    this.notifyHUD();
   };
 
   GameEngine.prototype.advanceLevel = function () {
@@ -1734,6 +1811,42 @@
         this.updateFloatingTexts(dt);
         if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
       }
+      return;
+    }
+
+    // Peaceful Developer 50-Country Tour Showcase Mode (no obstacles, no saving/unlocking)
+    if (this.devTourActive) {
+      var devSpeed = 240;
+      this.currentSpeed = devSpeed;
+      this.scrollX += devSpeed * dt;
+      this.cat.y = this.getGroundY() - this.cat.h;
+      this.cat.vy = 0;
+      this.cat.onGround = true;
+      this.cat.invulnTimer = 0;
+
+      if (this.biomeSplitX > 0) {
+        this.biomeSplitX = Math.max(0, this.biomeSplitX - 285 * dt);
+        if (this.biomeSplitX <= 0) {
+          this.prevConfig = null;
+        }
+      }
+      if (this.levelBannerTimer > 0) {
+        this.levelBannerTimer = Math.max(0, this.levelBannerTimer - dt);
+      }
+
+      if (!this.devTourPaused) {
+        this.devTourTimer += dt;
+        if (this.devTourTimer >= this.DEV_TOUR_STEP_SEC) {
+          var maxL = (this.biomes && Array.isArray(this.biomes.LEVELS)) ? this.biomes.LEVELS.length : 51;
+          if (this.level >= maxL) {
+            this.devTourStep(-(maxL - 1));
+          } else {
+            this.devTourStep(1);
+          }
+        }
+      }
+
+      this.notifyHUD();
       return;
     }
 
@@ -3672,6 +3785,8 @@
       tomcatActive: this.tomcat.active,
       reunionActive: this.reunion.active,
       awaitingTomcatChoice: !!this.reunion.awaitingChoice,
+      devTourActive: !!this.devTourActive,
+      devTourPaused: !!this.devTourPaused,
       undergroundActive: this.undergroundTimer > 0,
       undergroundStyle: this.undergroundStyle,
       undergroundTimer: this.undergroundTimer,

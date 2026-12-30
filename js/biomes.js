@@ -624,12 +624,10 @@
         pxRect(ctx, x + 118, groundY - 6, 3, 6, '#3b2416');
         pxRect(ctx, x + 132, groundY - 6, 3, 6, '#3b2416');
       } else if (code === 'AT') {
-        // Alpine gondola cable car overhead
-        pxRect(ctx, x - 30, groundY - 122, 180, 2, '#2b3247');
-        var gx = x + 40 + Math.floor(Math.sin(time * 0.9 + i) * 18);
-        pxRect(ctx, gx + 10, groundY - 122, 2, 12, '#2b3247');
-        pxRect(ctx, gx, groundY - 110, 24, 18, '#e63946');
-        pxRect(ctx, gx + 4, groundY - 106, 16, 8, '#c2ecff');
+        // Cozy Tyrolean flower-box alpine sign & wooden fence post (cable car is anchored pylon-to-pylon in drawLandmark!)
+        pxRect(ctx, x + 20, groundY - 22, 4, 22, '#59331d');
+        pxRect(ctx, x + 6, groundY - 28, 32, 10, '#f5ebd8');
+        pxRect(ctx, x + 10, groundY - 25, 24, 4, '#d92626');
       } else if (code === 'JP') {
         // Multi-tiered crimson Japanese pagoda + glowing red paper lanterns
         pxRect(ctx, x, groundY - 26, 46, 26, '#fff5eb');
@@ -1170,6 +1168,37 @@
             pxRect(ctx, x + 26, groundY - 24, 10, 10, '#ffe478');
           }
         }
+        // Anchored pylon-to-pylon Alpine Cable Car (strictly same parallax layer 0.26, high above scenery!)
+        if (landmark === 'tyrol') {
+          var pyPeriod = 280;
+          var pyStart = Math.floor((scrollX * 0.26) / pyPeriod) - 1;
+          var cableTopY = groundY - 146;
+          for (var py = pyStart; py < pyStart + Math.ceil(w / pyPeriod) + 3; py++) {
+            var px1 = Math.floor(py * pyPeriod - scrollX * 0.26);
+            var px2 = px1 + pyPeriod;
+            // Steel lattice support pylon firmly grounded on groundY
+            pxRect(ctx, px1 - 4, cableTopY, 8, groundY - cableTopY, '#49566e');
+            pxRect(ctx, px1 - 2, cableTopY, 4, groundY - cableTopY, '#7585a3');
+            pxRect(ctx, px1 - 16, cableTopY, 32, 6, '#343f54'); // cross-arm head
+            pxRect(ctx, px1 - 10, groundY - 12, 20, 12, '#343f54'); // concrete footing
+            // Taut catenary cable anchored strictly from pylon py top to pylon py+1 top
+            for (var seg = 0; seg < 20; seg++) {
+              var frac = seg / 20;
+              var sag = Math.floor(Math.sin(frac * Math.PI) * 8);
+              var segX = px1 + Math.floor(frac * pyPeriod);
+              pxRect(ctx, segX, cableTopY + 4 + sag, Math.ceil(pyPeriod / 20) + 1, 2, '#1e2536');
+            }
+            // Gondola cabin gliding smoothly along the exact anchored catenary wire
+            var gFrac = posMod(time * 0.14 + py * 0.37, 0.84) + 0.08;
+            var gSag = Math.floor(Math.sin(gFrac * Math.PI) * 8);
+            var gx = px1 + Math.floor(gFrac * pyPeriod);
+            var gy = cableTopY + 6 + gSag;
+            pxRect(ctx, gx - 1, gy, 2, 12, '#1e2536'); // hanger arm
+            pxRect(ctx, gx - 12, gy + 12, 24, 18, (Math.abs(py) % 2 === 0) ? '#e63946' : '#f5b027');
+            pxRect(ctx, gx - 12, gy + 12, 24, 3, '#2b3247');
+            pxRect(ctx, gx - 8, gy + 16, 16, 8, '#c2ecff');
+          }
+        }
       }
     } else if (landmark === 'rome' || landmark === 'budapest') {
       drawPixelHills(ctx, w, groundY - 34, scrollX, 0.14, 20, 150, 8, '#8eb86b', '#b2d687');
@@ -1193,17 +1222,87 @@
         }
       }
     } else if (landmark === 'paris') {
-      period = 340; start = Math.floor((scrollX * 0.18) / period) - 1;
+      // ICONIC UPGRADED EIFFEL TOWER (wide arched 4-leg base, lattice bracing, 2 decks, slender spire, Parisian golden lights!)
+      period = 360; start = Math.floor((scrollX * 0.18) / period) - 1;
       for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
         x = Math.floor(i * period - scrollX * 0.18);
-        pxRect(ctx, x + 28, groundY - 156, 6, 48, '#5c4b51');
-        pxRect(ctx, x + 22, groundY - 108, 18, 36, '#6e5a61');
-        pxRect(ctx, x + 14, groundY - 72, 34, 24, '#5c4b51');
-        pxRect(ctx, x + 4, groundY - 48, 16, 48, '#4a3b40');
-        pxRect(ctx, x + 42, groundY - 48, 16, 48, '#4a3b40');
-        pxRect(ctx, x + 14, groundY - 48, 34, 12, '#6e5a61');
-        pxRect(ctx, x + 110, groundY - 54, 64, 54, '#d9cbb8');
-        pxRect(ctx, x + 106, groundY - 66, 72, 12, '#4f5d75');
+        var cx = x + 48; // center of Eiffel Tower
+        var ironDark = '#3d3138';
+        var ironMid = '#5e4c54';
+        var ironHi = '#806972';
+
+        // 1. Wide arched base (4 curved pixel legs meeting at 1st deck)
+        for (var legRow = 0; legRow < 52; legRow += 4) {
+          var lf = legRow / 52;
+          var outerSpan = Math.floor(42 - lf * 16);
+          var legW = Math.floor(13 - lf * 3);
+          var ly = groundY - 4 - legRow;
+          pxRect(ctx, cx - outerSpan, ly, legW, 4, ironDark);
+          pxRect(ctx, cx - outerSpan + 2, ly, Math.max(3, legW - 4), 4, ironMid);
+          pxRect(ctx, cx + outerSpan - legW, ly, legW, 4, ironDark);
+          pxRect(ctx, cx + outerSpan - legW + 2, ly, Math.max(3, legW - 4), 4, ironMid);
+        }
+        // Iconic curved iron arch between legs
+        pxRect(ctx, cx - 26, groundY - 48, 52, 6, ironDark);
+        pxRect(ctx, cx - 22, groundY - 44, 10, 6, ironMid);
+        pxRect(ctx, cx + 12, groundY - 44, 10, 6, ironMid);
+
+        // 2. First Observation Deck
+        pxRect(ctx, cx - 32, groundY - 62, 64, 10, ironDark);
+        pxRect(ctx, cx - 30, groundY - 60, 60, 6, ironHi);
+
+        // 3. Tapered Lattice Mid-Section (1st deck -> 2nd deck) with cross-bracing
+        for (var midRow = 0; midRow < 46; midRow += 4) {
+          var mf = midRow / 46;
+          var mSpan = Math.floor(24 - mf * 9);
+          var my = groundY - 66 - midRow;
+          pxRect(ctx, cx - mSpan, my, 7, 4, ironDark);
+          pxRect(ctx, cx + mSpan - 7, my, 7, 4, ironDark);
+          if ((midRow / 4) % 2 === 0) {
+            pxRect(ctx, cx - mSpan + 7, my, (mSpan - 7) * 2, 2, ironMid);
+          } else {
+            pxRect(ctx, cx - 3, my, 6, 4, ironMid);
+          }
+        }
+
+        // 4. Second Observation Deck
+        pxRect(ctx, cx - 20, groundY - 118, 40, 8, ironDark);
+        pxRect(ctx, cx - 18, groundY - 116, 36, 4, ironHi);
+
+        // 5. Slender Tapering Upper Tower (2nd deck -> Top platform)
+        for (var upRow = 0; upRow < 76; upRow += 4) {
+          var uf = upRow / 76;
+          var uHalf = Math.max(4, Math.floor(13 - uf * 9));
+          var uy = groundY - 122 - upRow;
+          pxRect(ctx, cx - uHalf, uy, uHalf * 2, 4, ironDark);
+          pxRect(ctx, cx - uHalf + 2, uy, Math.max(2, uHalf * 2 - 4), 4, ((upRow / 4) % 2 === 0) ? ironMid : ironHi);
+        }
+
+        // 6. Top Observation Platform + Antenna Spire
+        pxRect(ctx, cx - 8, groundY - 204, 16, 6, ironDark);
+        pxRect(ctx, cx - 6, groundY - 202, 12, 3, ironHi);
+        pxRect(ctx, cx - 3, groundY - 216, 6, 12, ironMid);
+        pxRect(ctx, cx - 1, groundY - 230, 2, 14, '#cfd8eb');
+
+        // 7. Subtle warm Parisian golden lights along decks & tower edges
+        var lightPulse = Math.floor(time * 2 + i) % 2;
+        pxRect(ctx, cx - 26, groundY - 58, 4, 3, '#ffe066');
+        pxRect(ctx, cx - 8, groundY - 58, 4, 3, '#fff5b8');
+        pxRect(ctx, cx + 6, groundY - 58, 4, 3, '#ffe066');
+        pxRect(ctx, cx + 22, groundY - 58, 4, 3, '#fff5b8');
+        pxRect(ctx, cx - 14, groundY - 115, 4, 3, '#ffe066');
+        pxRect(ctx, cx - 2, groundY - 115, 4, 3, '#fff5b8');
+        pxRect(ctx, cx + 10, groundY - 115, 4, 3, '#ffe066');
+        pxRect(ctx, cx - 2, groundY - 156, 4, 4, lightPulse === 0 ? '#ffe066' : '#fff5b8');
+        pxRect(ctx, cx - 2, groundY - 202, 4, 3, '#fff7cc');
+        pxRect(ctx, cx - 2, groundY - 232, 4, 4, '#ffe066');
+
+        // Parisian mansard rooftops nicely spaced beside the tower
+        pxRect(ctx, x + 150, groundY - 56, 68, 56, '#dfd0bc');
+        pxRect(ctx, x + 146, groundY - 68, 76, 12, '#4a5770');
+        pxRect(ctx, x + 160, groundY - 46, 10, 12, '#ffe89c');
+        pxRect(ctx, x + 180, groundY - 46, 10, 12, '#ffe89c');
+        pxRect(ctx, x + 200, groundY - 46, 10, 12, '#ffe89c');
       }
     } else if (landmark === 'fuji') {
       var fx = Math.floor(w * 0.62 - posMod(scrollX * 0.05, w + 300) * 0.2);

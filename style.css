@@ -2144,3 +2144,67 @@ kbd {
     padding: 7px 4px;
   }
 }
+
+
+/* ============================================================
+   Developer 50-Country Tour Showcase Bar
+   ============================================================ */
+.settings-dev-btn {
+  width: 100%;
+  font-size: 13px;
+  padding: 10px 14px;
+}
+
+.dev-tour-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 20px);
+  padding: 7px 12px;
+  background: rgba(12, 16, 40, 0.9);
+  border: 2px solid var(--gold);
+  border-radius: 8px;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.6);
+  z-index: 30;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.dev-tour-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gold);
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+.dev-tour-btn {
+  padding: 5px 10px;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  font-weight: 700;
+  color: #f4f6ff;
+  background: #242c66;
+  border: 2px solid #5867bf;
+  border-radius: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dev-tour-btn:hover {
+  background: #333e88;
+}
+
+.dev-tour-btn.danger {
+  background: #612438;
+  border-color: var(--danger);
+  color: #ffdce2;
+}
+
+.dev-tour-btn.danger:hover {
+  background: #7c2d47;
+}

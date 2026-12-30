@@ -81,6 +81,14 @@
     var btnOpenControls = document.getElementById('btnOpenControls');
     var btnCloseControls = document.getElementById('btnCloseControls');
 
+    var btnStartDevTour = document.getElementById('btnStartDevTour');
+    var devTourBar = document.getElementById('devTourBar');
+    var devTourLabel = document.getElementById('devTourLabel');
+    var btnDevPrev = document.getElementById('btnDevPrev');
+    var btnDevPause = document.getElementById('btnDevPause');
+    var btnDevNext = document.getElementById('btnDevNext');
+    var btnDevExit = document.getElementById('btnDevExit');
+
     var startCoins = document.getElementById('startCoins');
     var startNudge = document.getElementById('startNudge');
     var startBestWrap = document.getElementById('startBestWrap');
@@ -259,6 +267,17 @@
       }
 
       renderLives(st.lives, st.maxLives);
+
+      if (devTourBar) {
+        devTourBar.classList.toggle('hidden', !st.devTourActive);
+        if (st.devTourActive && devTourLabel) {
+          var totalLvls = (window.Catto.Biomes && Array.isArray(window.Catto.Biomes.LEVELS)) ? window.Catto.Biomes.LEVELS.length : 51;
+          devTourLabel.textContent = 'Země ' + st.level + ' / ' + totalLvls + ' • ' + st.biomeName;
+        }
+        if (btnDevPause) {
+          btnDevPause.textContent = st.devTourPaused ? '▶' : '⏸';
+        }
+      }
 
       if (hudStatus) {
         var badges = [];
@@ -810,6 +829,40 @@
       })(tomcatPrefBtns[tpIdx]);
     }
 
+    if (btnStartDevTour) {
+      btnStartDevTour.addEventListener('click', function () {
+        settingsOpen = false;
+        if (overlaySettings) overlaySettings.classList.add('hidden');
+        if (typeof game.startDevTour === 'function') {
+          game.startDevTour();
+        }
+      });
+    }
+    if (btnDevPrev) {
+      btnDevPrev.addEventListener('click', function () {
+        if (window.Catto.Audio) window.Catto.Audio.playClick();
+        if (typeof game.devTourStep === 'function') game.devTourStep(-1);
+      });
+    }
+    if (btnDevNext) {
+      btnDevNext.addEventListener('click', function () {
+        if (window.Catto.Audio) window.Catto.Audio.playClick();
+        if (typeof game.devTourStep === 'function') game.devTourStep(1);
+      });
+    }
+    if (btnDevPause) {
+      btnDevPause.addEventListener('click', function () {
+        if (window.Catto.Audio) window.Catto.Audio.playClick();
+        if (typeof game.toggleDevTourPause === 'function') game.toggleDevTourPause();
+      });
+    }
+    if (btnDevExit) {
+      btnDevExit.addEventListener('click', function () {
+        if (window.Catto.Audio) window.Catto.Audio.playClick();
+        if (typeof game.stopDevTour === 'function') game.stopDevTour();
+      });
+    }
+
     if (btnOpenMapStart) {
       btnOpenMapStart.addEventListener('click', openMap);
     }
@@ -943,6 +996,24 @@
           closeShop();
         }
         return;
+      }
+
+      if (game.devTourActive) {
+        if (code === 'ArrowRight') {
+          e.preventDefault();
+          game.devTourStep(1);
+          return;
+        }
+        if (code === 'ArrowLeft') {
+          e.preventDefault();
+          game.devTourStep(-1);
+          return;
+        }
+        if (code === 'Escape') {
+          e.preventDefault();
+          game.stopDevTour();
+          return;
+        }
       }
 
       if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') {
