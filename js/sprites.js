@@ -1373,30 +1373,64 @@
 
   function drawBurrowEntrance(ctx, x, y, w, h, animTime) {
     var t = animTime || 0;
-    var sprite = buildSpriteCanvas('burrow_hatch', BURROW_MATRIX, BURROW_PALETTE);
-    drawCached(ctx, sprite, x, y, w, h);
-
-    // Subtle animated pixel down-arrow hovering above the hatch
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    var px = Math.max(2, Math.round(w / 22));
-    var cx = Math.round(x + w * 0.5);
-    var bob = Math.round(Math.sin(t * 5) * 3);
-    var ay = Math.round(y - px * 6.5) + bob;
+    var rx = Math.round(x);
+    var ry = Math.round(y);
+    var rw = Math.round(w);
+    var rh = Math.max(76, Math.round(h));
 
-    // Dark outline
-    ctx.fillStyle = '#2b1608';
-    ctx.fillRect(cx - px * 1.5, ay - px, px * 3, px * 4);
-    ctx.fillRect(cx - px * 3.5, ay + px * 2, px * 7, px * 2);
-    ctx.fillRect(cx - px * 2.5, ay + px * 3, px * 5, px * 2);
-    ctx.fillRect(cx - px * 1.5, ay + px * 4, px * 3, px * 2);
+    // Real open dark pit carved straight through the ground!
+    var pitGrad = ctx.createLinearGradient(0, ry, 0, ry + rh);
+    pitGrad.addColorStop(0, '#0e0705');
+    pitGrad.addColorStop(0.55, '#1d100a');
+    pitGrad.addColorStop(1, '#3b2110');
+    ctx.fillStyle = pitGrad;
+    ctx.fillRect(rx, ry, rw, rh);
 
-    // Warm gold arrow fill
+    // Warm underground lantern glow rising softly from the bottom of the hole
+    var glowAlpha = 0.24 + 0.08 * Math.sin(t * 4);
+    var glowGrad = ctx.createLinearGradient(0, ry + rh, 0, ry + 8);
+    glowGrad.addColorStop(0, 'rgba(255, 200, 90, ' + glowAlpha.toFixed(3) + ')');
+    glowGrad.addColorStop(1, 'rgba(255, 200, 90, 0)');
+    ctx.fillStyle = glowGrad;
+    ctx.fillRect(rx + 6, ry + 8, rw - 12, rh - 8);
+
+    // Left & right earthy/wooden shaft walls with ladder rungs
+    ctx.fillStyle = '#3b2212';
+    ctx.fillRect(rx - 4, ry, 8, rh);
+    ctx.fillRect(rx + rw - 4, ry, 8, rh);
+    ctx.fillStyle = '#7d4a26';
+    ctx.fillRect(rx - 2, ry, 4, rh);
+    ctx.fillRect(rx + rw - 2, ry, 4, rh);
+
+    // Wooden rim lip at ground level
+    ctx.fillStyle = '#24140b';
+    ctx.fillRect(rx - 6, ry - 4, 12, 8);
+    ctx.fillRect(rx + rw - 6, ry - 4, 12, 8);
+    ctx.fillStyle = '#c9884f';
+    ctx.fillRect(rx - 4, ry - 2, 8, 4);
+    ctx.fillRect(rx + rw - 4, ry - 2, 8, 4);
+
+    // Subtle ladder rungs inside the left side of the pit
+    ctx.fillStyle = '#8c552b';
+    for (var ly = ry + 14; ly < ry + rh - 6; ly += 16) {
+      ctx.fillRect(rx + 8, ly, 16, 3);
+    }
+
+    // Subtle gentle pixel down-arrow above the pit so it's unmistakable as a friendly shortcut
+    var cx = rx + Math.round(rw * 0.5);
+    var bob = Math.round(Math.sin(t * 4.5) * 3);
+    var ay = ry - 24 + bob;
+    ctx.fillStyle = '#24140b';
+    ctx.fillRect(cx - 3, ay - 2, 6, 10);
+    ctx.fillRect(cx - 7, ay + 6, 14, 4);
+    ctx.fillRect(cx - 5, ay + 9, 10, 4);
     ctx.fillStyle = '#ffe066';
-    ctx.fillRect(cx - px, ay, px * 2, px * 3);
-    ctx.fillRect(cx - px * 2.5, ay + px * 2.5, px * 5, px);
-    ctx.fillRect(cx - px * 1.5, ay + px * 3.5, px * 3, px);
-    ctx.fillRect(cx - px * 0.5, ay + px * 4.5, px, px);
+    ctx.fillRect(cx - 2, ay, 4, 8);
+    ctx.fillRect(cx - 5, ay + 7, 10, 2);
+    ctx.fillRect(cx - 3, ay + 9, 6, 2);
+    ctx.fillRect(cx - 1, ay + 11, 2, 2);
     ctx.restore();
   }
 

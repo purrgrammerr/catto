@@ -145,7 +145,10 @@
     this.hasShield = false;
     this.feverCharge = 0;
     this.feverTimer = 0;
-    this.FEVER_DURATION = 5.5;
+    this.FEVER_DURATION = 4.2;
+    this.prevConfig = null;
+    this.biomeTransition = 1;
+    this.biomeFadeDuration = 1.45;
     this.runCompletedItems = [];
     this.lastRunReward = null;
     this.speechBubble = { text: '', timer: 0 };
@@ -155,7 +158,7 @@
     this.butterflyCarryStartY = 0;
     this.butterflyCarryTargetY = 0;
     this.undergroundTimer = 0;
-    this.reunion = { active: false, timer: 0, duration: 2.6, houseX: 0, tomcatX: 0, bonusAwarded: false };
+    this.reunion = { active: false, timer: 0, duration: 4.2, approachDuration: 2.35, startHouseX: 0, houseX: 0, tomcatX: 0, bonusAwarded: false };
     this.lastObstacleWasAerial = false;
 
     this.syncAppearanceFromMeta();
@@ -477,6 +480,8 @@
       return;
     }
 
+    this.prevConfig = this.config;
+    this.biomeTransition = 0;
     this.level += 1;
     this.miceCollected = 0;
     this.config = this.getSafeConfig(this.level);
@@ -519,12 +524,18 @@
   };
 
   GameEngine.prototype.startTomcatReunion = function () {
+    // Clear EVERYTHING so ONLY the calm landscape, Cat House, and Tomcat are on screen!
     this.obstacles = [];
+    this.mice = [];
+    this.platforms = [];
+    this.bouncePads = [];
     this.burrows = [];
+    this.powerups = [];
     this.butterflies = [];
     this.undergroundTimer = 0;
     this.butterflyCarryTimer = 0;
-    this.cat.invulnTimer = 3.2;
+    this.feverTimer = 0;
+    this.cat.invulnTimer = 4.6;
 
     var groundY = this.getGroundY();
     this.cat.y = groundY - this.cat.h;
@@ -535,8 +546,10 @@
 
     this.reunion.active = true;
     this.reunion.timer = 0;
-    this.reunion.duration = 2.6;
-    this.reunion.houseX = this.cat.x + 260;
+    this.reunion.approachDuration = 2.35;
+    this.reunion.duration = 4.2;
+    this.reunion.startHouseX = this.width + 20;
+    this.reunion.houseX = this.reunion.startHouseX;
     this.reunion.tomcatX = this.reunion.houseX + 26;
     this.reunion.bonusAwarded = false;
     this.notifyHUD();
@@ -544,6 +557,8 @@
 
   GameEngine.prototype.completeTomcatReunion = function () {
     this.reunion.active = false;
+    this.prevConfig = this.config;
+    this.biomeTransition = 0;
     this.level = 6;
     this.miceCollected = 0;
     this.config = this.getSafeConfig(this.level);
@@ -826,18 +841,23 @@
       this.cat.vy = 0;
       this.cat.onGround = true;
 
-      if (this.reunion.timer < 1.1) {
-        // Phase 1: Gently slow down as the cat trots up to the Tomcat at the Cat House
-        var targetTomX = this.cat.x + 68;
-        var distLeft = Math.max(0, this.reunion.tomcatX - targetTomX);
-        var timeLeft = Math.max(0.05, 1.1 - this.reunion.timer);
-        var stepSpeed = Math.min(260, (distLeft / timeLeft) * 1.15);
-        this.currentSpeed = stepSpeed;
-        this.scrollX += stepSpeed * dt;
-        this.reunion.houseX -= stepSpeed * dt;
-        this.reunion.tomcatX -= stepSpeed * dt;
+      var appDur = this.reunion.approachDuration || 2.35;
+      var targetHouseX = this.cat.x + 42;
+
+      if (this.reunion.timer < appDur) {
+        // Phase 1: Cat House glides smoothly across calm empty landscape as cat slows down!
+        var p = Math.min(1, this.reunion.timer / appDur);
+        var easeOut = 1 - (1 - p) * (1 - p);
+        var prevHouseX = this.reunion.houseX;
+        this.reunion.houseX = this.reunion.startHouseX + (targetHouseX - this.reunion.startHouseX) * easeOut;
+        this.reunion.tomcatX = this.reunion.houseX + 26;
+        var moved = Math.max(0, prevHouseX - this.reunion.houseX);
+        this.scrollX += moved;
+        this.currentSpeed = dt > 0 ? moved / dt : 0;
       } else {
-        // Phase 2: Brief calm pause in front of the Cat House with 1 tiny floating heart!
+        // Phase 2: Calm pause right in front of the Cat House with 1 tiny floating heart!
+        this.reunion.houseX = targetHouseX;
+        this.reunion.tomcatX = targetHouseX + 26;
         this.currentSpeed = 0;
         if (!this.reunion.bonusAwarded) {
           this.reunion.bonusAwarded = true;
@@ -847,9 +867,9 @@
             5,
             'Setkání v domečku!',
             'Od teď běžíte spolu! (+500 bodů)',
-            1.6
+            1.8
           );
-          this.addFloatingText(this.cat.x + 42, this.cat.y - 24, '+500 ★', '#ffd95a', 1.4);
+          this.addFloatingText(this.cat.x + 42, this.cat.y - 24, '+500 ★', '#ffd95a', 1.5);
           this.recordMetaEvent('reunion', 1);
           if (this.audio) {
             if (typeof this.audio.playReunion === 'function') {
@@ -891,7 +911,15 @@
     this.score += ((speed * dt) / 36) * feverMult;
     this.checkBestScore();
 
-    // Mňau Rush (Fever Mode) countdown & rainbow-gold trail
+    // Smooth biome cross-fade progress
+    if (this.biomeTransition < 1) {
+      this.biomeTransition = Math.min(1, this.biomeTransition + dt / this.biomeFadeDuration);
+      if (this.biomeTransition >= 1) {
+        this.prevConfig = null;
+      }
+    }
+
+    // Mňau Rush (Fever Mode) countdown & rainbow-gold trail (and slow decay when not active)
     if (this.feverTimer > 0) {
       this.feverTimer = Math.max(0, this.feverTimer - dt);
       this.feverCharge = (this.feverTimer / this.FEVER_DURATION) * 100;
@@ -908,6 +936,8 @@
           gravity: 10
         });
       }
+    } else if (this.feverCharge > 0) {
+      this.feverCharge = Math.max(0, this.feverCharge - 1.1 * dt);
     }
 
     // Timers
@@ -1003,6 +1033,19 @@
         }
       }
 
+      // Check if cat is directly over an open ground hole (if so, she falls right into it!)
+      var overOpenHole = false;
+      if (this.undergroundTimer <= 0 && this.burrows.length > 0) {
+        var catCenterX = this.cat.x + this.cat.w * 0.5;
+        for (var bh = 0; bh < this.burrows.length; bh++) {
+          var hole = this.burrows[bh];
+          if (catCenterX >= hole.x + 12 && catCenterX <= hole.x + hole.w - 12) {
+            overOpenHole = true;
+            break;
+          }
+        }
+      }
+
       if (landedPlatform) {
         this.cat.y = landedPlatform.y - this.cat.h;
         this.cat.vy = 0;
@@ -1017,7 +1060,7 @@
         if (this.cat.jumpBufferTimer > 0) {
           this.tryExecuteJump();
         }
-      } else if (this.cat.y + this.cat.h >= groundY) {
+      } else if (!overOpenHole && this.cat.y + this.cat.h >= groundY) {
         this.cat.y = groundY - this.cat.h;
         this.cat.vy = 0;
         if (!wasOnGround) {
@@ -1035,11 +1078,14 @@
       } else {
         this.cat.onGround = false;
         this.cat.onPlatform = null;
+        // Cat actually fell down into the open ground hole -> enter Underground Tunnel!
+        if (overOpenHole && this.cat.y + this.cat.h >= groundY + 34) {
+          this.enterUnderground();
+        }
       }
 
-      // Check bounce pads & burrow hatches
+      // Check bounce pads
       this.checkBouncePadCollisions();
-      this.checkBurrowCollisions(wasOnGround);
     }
 
     // Prevent flying above canvas top
@@ -1329,9 +1375,9 @@
     }
     this.burrows.push({
       x: spawnX,
-      y: groundY - 22,
-      w: 72,
-      h: 28
+      y: groundY,
+      w: 84,
+      h: this.height - groundY
     });
     this.burrowTimer = randRange(14.5, 18.5);
   };
@@ -1534,7 +1580,7 @@
         var bfPoints = this.feverTimer > 0 ? 200 : 100;
         this.score += bfPoints;
         this.checkBestScore();
-        this.addFeverCharge(25);
+        this.addFeverCharge(10);
         this.recordMetaEvent('butterfly', 1);
         this.spawnSparkles(bf.x + 17, bf.y + 12, 16, '#ffd95a');
         this.addFloatingText(bf.x, bf.y - 10, '+' + bfPoints + ' DO NEBES!', '#ffd95a', 1.3);
@@ -1678,7 +1724,7 @@
           o.nearMissed = true;
           this.score += 15;
           this.checkBestScore();
-          this.addFeverCharge(12);
+          this.addFeverCharge(4);
           this.spawnSparkles(this.cat.x + this.cat.w * 0.5, catBottom, 9, '#7af7ff');
           this.addFloatingText(this.cat.x + this.cat.w * 0.5, this.cat.y - 10, '+15 TĚSNĚ!', '#7af7ff', 0.95);
           if (this.audio && typeof this.audio.playNearMiss === 'function') {
@@ -1835,8 +1881,8 @@
     saveStorage(LIFETIME_MICE_KEY, this.lifetimeMice);
     this.checkBestScore();
 
-    // Charge Mňau Rush & record Meta events
-    this.addFeverCharge(mouse.isGolden ? 18 : 9);
+    // Charge Mňau Rush (slower, earned!) & record Meta events
+    this.addFeverCharge(mouse.isGolden ? 7 : 3);
     this.recordMetaEvent('mice', miceValue);
     if (mouse.isGolden) {
       this.recordMetaEvent('golden', 1);
@@ -2014,19 +2060,39 @@
       );
     }
 
-    // 1 & 2. Biome background + ground (OR cozy Underground Tunnel!)
+    // 1 & 2. Biome background + ground with silky-smooth cross-fade (OR cozy Underground Tunnel!)
     if (this.undergroundTimer > 0 && this.sprites && typeof this.sprites.drawUndergroundScene === 'function') {
       this.sprites.drawUndergroundScene(ctx, w, h, this.scrollX, this.time);
     } else {
-      if (this.config && typeof this.config.drawBackground === 'function') {
-        this.config.drawBackground(ctx, w, h, this.scrollX, this.time);
+      if (this.prevConfig && this.biomeTransition < 1) {
+        if (typeof this.prevConfig.drawBackground === 'function') {
+          this.prevConfig.drawBackground(ctx, w, h, this.scrollX, this.time);
+        }
+        if (typeof this.prevConfig.drawGround === 'function') {
+          this.prevConfig.drawGround(ctx, w, h, this.scrollX, this.time);
+        }
+        var tFade = this.biomeTransition;
+        var smoothAlpha = tFade * tFade * (3 - 2 * tFade);
+        ctx.save();
+        ctx.globalAlpha = smoothAlpha;
+        if (this.config && typeof this.config.drawBackground === 'function') {
+          this.config.drawBackground(ctx, w, h, this.scrollX, this.time);
+        }
+        if (this.config && typeof this.config.drawGround === 'function') {
+          this.config.drawGround(ctx, w, h, this.scrollX, this.time);
+        }
+        ctx.restore();
       } else {
-        ctx.fillStyle = '#1d2654';
-        ctx.fillRect(0, 0, w, h);
-      }
+        if (this.config && typeof this.config.drawBackground === 'function') {
+          this.config.drawBackground(ctx, w, h, this.scrollX, this.time);
+        } else {
+          ctx.fillStyle = '#1d2654';
+          ctx.fillRect(0, 0, w, h);
+        }
 
-      if (this.config && typeof this.config.drawGround === 'function') {
-        this.config.drawGround(ctx, w, h, this.scrollX, this.time);
+        if (this.config && typeof this.config.drawGround === 'function') {
+          this.config.drawGround(ctx, w, h, this.scrollX, this.time);
+        }
       }
     }
 
@@ -2060,10 +2126,11 @@
         );
       }
       // ONE single tiny pixel heart gently floating up between the two cats during the calm pause!
-      if (this.reunion.timer >= 1.1 && this.sprites && typeof this.sprites.drawHeart === 'function') {
-        var heartElapsed = this.reunion.timer - 1.1;
+      var appDurR = this.reunion.approachDuration || 2.35;
+      if (this.reunion.timer >= appDurR && this.sprites && typeof this.sprites.drawHeart === 'function') {
+        var heartElapsed = this.reunion.timer - appDurR;
         var hx = Math.round((this.cat.x + this.cat.w + this.reunion.tomcatX) * 0.5) - 8;
-        var hy = Math.round(this.cat.y - 10 - heartElapsed * 22);
+        var hy = Math.round(this.cat.y - 10 - heartElapsed * 18);
         this.sprites.drawHeart(ctx, hx, hy, 16, true);
       }
     }
@@ -2145,7 +2212,7 @@
 
     if (showCat) {
       var catState = 'run';
-      if (this.state === 'start' || (this.reunion.active && this.reunion.timer >= 1.1)) {
+      if (this.state === 'start' || (this.reunion.active && this.reunion.timer >= (this.reunion.approachDuration || 2.35))) {
         catState = 'idle';
       } else if (this.cat.hurtAnimTimer > 0 || this.state === 'gameover') {
         catState = 'hurt';
@@ -2184,38 +2251,69 @@
         );
       }
 
-      // 5b. Active Mňau Rush / Yarn Shield / Magnet aura around Cat
-      if ((this.feverTimer > 0 || this.hasShield || this.magnetTimer > 0) && this.state === 'playing') {
-        ctx.save();
-        if (this.feverTimer > 0) {
-          var hue = Math.floor((this.time * 260) % 360);
-          ctx.strokeStyle = 'hsl(' + hue + ', 95%, 65%)';
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          ctx.arc(this.cat.x + this.cat.w * 0.5, this.cat.y + this.cat.h * 0.5, 36 + Math.sin(this.time * 12) * 3, 0, Math.PI * 2);
-          ctx.stroke();
-        } else {
-          ctx.strokeStyle = this.hasShield ? 'rgba(255, 130, 200, 0.78)' : 'rgba(102, 247, 255, 0.65)';
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.arc(this.cat.x + this.cat.w * 0.5, this.cat.y + this.cat.h * 0.5, 34 + Math.sin(this.time * 7) * 2, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
-
+      // 5b. Colorful Rainbow Glow directly on Cat during Mňau Rush (ZERO bubble circles!)
       if (this.sprites && typeof this.sprites.drawCat === 'function') {
-        this.sprites.drawCat(
-          ctx,
-          Math.round(this.cat.x),
-          Math.round(this.cat.y),
-          this.cat.w,
-          this.cat.h,
-          catState,
-          this.time,
-          this.catSkin,
-          this.catAccessory
-        );
+        if (this.feverTimer > 0 && this.state === 'playing') {
+          var rushHue = Math.floor((this.time * 320) % 360);
+          // Colorful prismatic ghost trail behind cat
+          ctx.save();
+          ctx.globalAlpha = 0.28;
+          ctx.shadowColor = 'hsl(' + ((rushHue + 120) % 360) + ', 100%, 62%)';
+          ctx.shadowBlur = 12;
+          this.sprites.drawCat(ctx, Math.round(this.cat.x - 14), Math.round(this.cat.y), this.cat.w, this.cat.h, catState, this.time, this.catSkin, this.catAccessory);
+          ctx.globalAlpha = 0.45;
+          ctx.shadowColor = 'hsl(' + ((rushHue + 60) % 360) + ', 100%, 62%)';
+          this.sprites.drawCat(ctx, Math.round(this.cat.x - 7), Math.round(this.cat.y), this.cat.w, this.cat.h, catState, this.time, this.catSkin, this.catAccessory);
+          ctx.restore();
+
+          // Glowing rainbow silhouette directly on the cat!
+          ctx.save();
+          ctx.shadowColor = 'hsl(' + rushHue + ', 100%, 62%)';
+          ctx.shadowBlur = 18;
+          this.sprites.drawCat(
+            ctx,
+            Math.round(this.cat.x),
+            Math.round(this.cat.y),
+            this.cat.w,
+            this.cat.h,
+            catState,
+            this.time,
+            this.catSkin,
+            this.catAccessory
+          );
+          ctx.restore();
+        } else {
+          // Subtle non-circle glint for Shield / Magnet (no bubble circle!)
+          if ((this.hasShield || this.magnetTimer > 0) && this.state === 'playing') {
+            ctx.save();
+            ctx.shadowColor = this.hasShield ? '#ff85c0' : '#66f7ff';
+            ctx.shadowBlur = 8;
+            this.sprites.drawCat(
+              ctx,
+              Math.round(this.cat.x),
+              Math.round(this.cat.y),
+              this.cat.w,
+              this.cat.h,
+              catState,
+              this.time,
+              this.catSkin,
+              this.catAccessory
+            );
+            ctx.restore();
+          } else {
+            this.sprites.drawCat(
+              ctx,
+              Math.round(this.cat.x),
+              Math.round(this.cat.y),
+              this.cat.w,
+              this.cat.h,
+              catState,
+              this.time,
+              this.catSkin,
+              this.catAccessory
+            );
+          }
+        }
       } else {
         ctx.fillStyle = '#ff9f43';
         ctx.fillRect(Math.round(this.cat.x), Math.round(this.cat.y), this.cat.w, this.cat.h);
