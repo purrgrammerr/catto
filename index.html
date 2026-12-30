@@ -8,6 +8,13 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- Non-blocking Mission / Achievement Toast -->
+  <div class="toast-banner hidden" id="toastBanner" role="status" aria-live="polite">
+    <span class="toast-icon" id="toastIcon">★</span>
+    <span class="toast-text" id="toastText">Mise splněna!</span>
+    <span class="toast-reward" id="toastReward">+40 🐾</span>
+  </div>
+
   <div class="arcade-shell">
     <header class="hud-bar" aria-label="Herní panel">
       <div class="hud-group hud-left">
@@ -20,6 +27,12 @@
             <span class="mice-fill" id="hudMiceBar"></span>
           </span>
         </div>
+        <div class="hud-pill hud-fever" id="hudFeverPill" title="Mňau Rush — při 100 % rozbiješ překážky a získáš ×2 skóre!">
+          <span class="fever-label" id="hudFeverLabel">RUSH</span>
+          <span class="fever-track" aria-hidden="true">
+            <span class="fever-fill" id="hudFeverBar"></span>
+          </span>
+        </div>
       </div>
 
       <div class="hud-group hud-center">
@@ -28,6 +41,10 @@
       </div>
 
       <div class="hud-group hud-right">
+        <div class="hud-pill hud-coins" title="Tlapky do obchodu">
+          <span class="coins-icon" aria-hidden="true">🐾</span>
+          <strong id="hudCoins">0</strong>
+        </div>
         <div class="hud-pill hud-score">
           <span class="hud-label">Skóre</span>
           <strong id="hudScore">0</strong>
@@ -51,35 +68,35 @@
       <!-- Start Screen Overlay -->
       <section class="overlay" id="overlayStart" aria-label="Úvodní obrazovka">
         <div class="overlay-card start-card">
-          <div class="pixel-badge">★ RETRO ARCADE ★</div>
+          <div class="start-top-row">
+            <div class="pixel-badge">★ RETRO ARCADE ★</div>
+            <div class="coin-chip" id="startCoinsBadge" title="Nasbírané Tlapky">
+              🐾 <strong id="startCoins">0</strong>
+            </div>
+          </div>
           <h1 class="game-title">CATTO</h1>
           <p class="game-subtitle">Doběhni přes 5 krajin ke svému kocourovi!</p>
 
           <ul class="instructions">
             <li><kbd>Klepnutí</kbd> / <kbd>Mezerník</kbd> / <kbd>↑</kbd> — <strong>Skok</strong> (2× <strong>Dvojitý skok</strong>)</li>
             <li><kbd>⬇ Dolů</kbd> / <kbd>↓</kbd> / <kbd>S</kbd> — <strong>Seskočit dolů</strong> z můstku či obláčku</li>
-            <li>Sbírej <strong>svítící myšky</strong>, misky mlíčka, klubíčka i zlatého motýlka!</li>
+            <li>Sbírej <strong>myšky</strong>, nabíjej <strong>Mňau Rush</strong> a plň mise za <strong>🐾 Tlapky</strong>!</li>
           </ul>
 
-          <div class="wardrobe" id="wardrobePanel" aria-label="Vzhled kočičky">
-            <div class="wardrobe-row">
-              <span class="wardrobe-label">Kočička:</span>
-              <div class="wardrobe-btns" id="skinButtons"></div>
-            </div>
-            <div class="wardrobe-row">
-              <span class="wardrobe-label">Doplněk:</span>
-              <div class="wardrobe-btns" id="accButtons"></div>
-            </div>
-            <p class="wardrobe-hint" id="wardrobeHint">Celkem myšek: 0</p>
-          </div>
+          <p class="start-nudge hidden" id="startNudge"></p>
 
           <p class="start-best hidden" id="startBestWrap">
             Tvůj rekord: <strong id="startBest">0</strong>
           </p>
 
-          <button type="button" class="pixel-btn pixel-btn-primary" id="btnStart">
-            ▶ Hrát
-          </button>
+          <div class="overlay-actions">
+            <button type="button" class="pixel-btn pixel-btn-primary" id="btnStart">
+              ▶ Hrát
+            </button>
+            <button type="button" class="pixel-btn pixel-btn-secondary" id="btnOpenShopStart">
+              🛍 Obchod &amp; Mise
+            </button>
+          </div>
         </div>
       </section>
 
@@ -105,6 +122,14 @@
           <h2 class="overlay-title danger">Konec hry</h2>
           <p class="new-record hidden" id="goNewRecord">★ NOVÝ REKORD! ★</p>
 
+          <div class="go-reward-box" id="goRewardBox">
+            <span class="go-earned" id="goEarnedCoins">+0 🐾 Tlapky získány</span>
+            <span class="go-balance">Celkem: <strong id="goTotalCoins">0</strong> 🐾</span>
+          </div>
+
+          <div class="go-completed hidden" id="goCompletedList"></div>
+          <p class="go-nudge hidden" id="goNudge"></p>
+
           <div class="stats-grid">
             <div class="stat-box">
               <span class="stat-label">Dosažený level</span>
@@ -124,9 +149,36 @@
             </div>
           </div>
 
-          <button type="button" class="pixel-btn pixel-btn-primary" id="btnRestart">
-            ↺ Hrát znovu
-          </button>
+          <div class="overlay-actions">
+            <button type="button" class="pixel-btn pixel-btn-primary" id="btnRestart">
+              ↺ Hrát znovu
+            </button>
+            <button type="button" class="pixel-btn pixel-btn-secondary" id="btnOpenShopOver">
+              🛍 Obchod &amp; Mise
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Shop & Missions Modal -->
+      <section class="overlay hidden" id="overlayShop" aria-label="Obchod a Mise">
+        <div class="overlay-card shop-card">
+          <div class="shop-header">
+            <h2 class="shop-title">🛍 Obchod &amp; Mise</h2>
+            <div class="shop-header-right">
+              <div class="coin-chip">🐾 <strong id="shopCoins">0</strong></div>
+              <button type="button" class="hud-btn shop-close-btn" id="btnCloseShop" aria-label="Zavřít obchod">✕</button>
+            </div>
+          </div>
+
+          <div class="shop-tabs" role="tablist" aria-label="Kategorie obchodu">
+            <button type="button" class="shop-tab active" data-tab="skins" role="tab" aria-selected="true">Skiny</button>
+            <button type="button" class="shop-tab" data-tab="accessories" role="tab" aria-selected="false">Doplňky</button>
+            <button type="button" class="shop-tab" data-tab="upgrades" role="tab" aria-selected="false">Vylepšení</button>
+            <button type="button" class="shop-tab" data-tab="missions" role="tab" aria-selected="false">Mise &amp; Odznaky</button>
+          </div>
+
+          <div class="shop-body" id="shopContent"></div>
         </div>
       </section>
     </main>
@@ -154,6 +206,7 @@
   </div>
 
   <script defer src="js/audio.js"></script>
+  <script defer src="js/meta.js"></script>
   <script defer src="js/sprites.js"></script>
   <script defer src="js/biomes.js"></script>
   <script defer src="js/engine.js"></script>

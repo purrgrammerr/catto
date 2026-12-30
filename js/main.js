@@ -17,6 +17,14 @@
     );
   }
 
+  function hasId(arr, id) {
+    if (!arr) return false;
+    for (var i = 0; i < arr.length; i++) {
+      if (arr[i] === id) return true;
+    }
+    return false;
+  }
+
   function init() {
     var canvas = document.getElementById('gameCanvas');
     if (!canvas || !window.Catto.GameEngine) return;
@@ -25,8 +33,12 @@
     var hudLevel = document.getElementById('hudLevel');
     var hudMice = document.getElementById('hudMice');
     var hudMiceBar = document.getElementById('hudMiceBar');
+    var hudFeverPill = document.getElementById('hudFeverPill');
+    var hudFeverLabel = document.getElementById('hudFeverLabel');
+    var hudFeverBar = document.getElementById('hudFeverBar');
     var hudLives = document.getElementById('hudLives');
     var hudStatus = document.getElementById('hudStatus');
+    var hudCoins = document.getElementById('hudCoins');
     var hudScore = document.getElementById('hudScore');
     var hudBest = document.getElementById('hudBest');
     var btnPause = document.getElementById('btnPause');
@@ -34,18 +46,39 @@
     var btnMute = document.getElementById('btnMute');
     var muteIcon = document.getElementById('muteIcon');
 
+    // Toast
+    var toastBanner = document.getElementById('toastBanner');
+    var toastIcon = document.getElementById('toastIcon');
+    var toastText = document.getElementById('toastText');
+    var toastReward = document.getElementById('toastReward');
+
     // Overlays
     var overlayStart = document.getElementById('overlayStart');
     var overlayPause = document.getElementById('overlayPause');
     var overlayGameOver = document.getElementById('overlayGameOver');
+    var overlayShop = document.getElementById('overlayShop');
 
+    var startCoins = document.getElementById('startCoins');
+    var startNudge = document.getElementById('startNudge');
     var startBestWrap = document.getElementById('startBestWrap');
     var startBest = document.getElementById('startBest');
+
+    var goEarnedCoins = document.getElementById('goEarnedCoins');
+    var goTotalCoins = document.getElementById('goTotalCoins');
+    var goCompletedList = document.getElementById('goCompletedList');
+    var goNudge = document.getElementById('goNudge');
     var goLevel = document.getElementById('goLevel');
     var goMice = document.getElementById('goMice');
     var goScore = document.getElementById('goScore');
     var goBest = document.getElementById('goBest');
     var goNewRecord = document.getElementById('goNewRecord');
+
+    var shopCoins = document.getElementById('shopCoins');
+    var shopContent = document.getElementById('shopContent');
+    var btnCloseShop = document.getElementById('btnCloseShop');
+    var btnOpenShopStart = document.getElementById('btnOpenShopStart');
+    var btnOpenShopOver = document.getElementById('btnOpenShopOver');
+    var shopTabs = overlayShop ? overlayShop.querySelectorAll('.shop-tab') : [];
 
     var btnStart = document.getElementById('btnStart');
     var btnResume = document.getElementById('btnResume');
@@ -53,16 +86,62 @@
     var btnRestart = document.getElementById('btnRestart');
     var btnJump = document.getElementById('btnJump');
     var btnDrop = document.getElementById('btnDrop');
-    var skinButtons = document.getElementById('skinButtons');
-    var accButtons = document.getElementById('accButtons');
-    var wardrobeHint = document.getElementById('wardrobeHint');
 
     var lastRenderedLives = -1;
     var lastRenderedScore = -1;
     var lastRenderedBest = -1;
+    var lastRenderedCoins = -1;
     var lastRenderedMiceKey = '';
     var lastRenderedLevelKey = '';
     var lastRenderedStatusKey = '';
+    var lastRenderedFeverKey = '';
+
+    var shopOpen = false;
+    var activeShopTab = 'skins';
+
+    // Toast Queue
+    var toastQueue = [];
+    var toastActive = false;
+    var toastTimerId = null;
+
+    function showNextToast() {
+      if (!toastBanner || toastQueue.length === 0) {
+        toastActive = false;
+        if (toastBanner) toastBanner.classList.add('hidden');
+        return;
+      }
+      toastActive = true;
+      var item = toastQueue.shift();
+      if (toastIcon) {
+        toastIcon.textContent = item.kind === 'achievement' ? '🏆' : '★';
+      }
+      if (toastText) {
+        var prefix = item.kind === 'achievement' ? 'Odznak: ' : 'Mise: ';
+        toastText.textContent = prefix + item.title;
+      }
+      if (toastReward) {
+        toastReward.textContent = '+' + item.reward + ' 🐾';
+      }
+      toastBanner.classList.remove('hidden');
+      toastBanner.classList.remove('toast-pop');
+      // Force reflow so animation restarts cleanly
+      void toastBanner.offsetWidth;
+      toastBanner.classList.add('toast-pop');
+
+      if (toastTimerId) clearTimeout(toastTimerId);
+      toastTimerId = setTimeout(function () {
+        toastBanner.classList.add('hidden');
+        setTimeout(showNextToast, 180);
+      }, 2700);
+    }
+
+    function enqueueToast(item) {
+      if (!item || !item.title) return;
+      toastQueue.push(item);
+      if (!toastActive) {
+        showNextToast();
+      }
+    }
 
     function renderLives(lives, maxLives) {
       if (lives === lastRenderedLives) return;
@@ -84,6 +163,28 @@
       btnMute.title = muted ? 'Zapnout zvuk (M)' : 'Vypnout zvuk (M)';
     }
 
+    function refreshCoinBadges() {
+      var meta = window.Catto.Meta;
+      if (!meta || typeof meta.getState !== 'function') return;
+      var ms = meta.getState();
+      if (hudCoins) hudCoins.textContent = String(ms.pawCoins);
+      if (startCoins) startCoins.textContent = String(ms.pawCoins);
+      if (shopCoins) shopCoins.textContent = String(ms.pawCoins);
+      if (goTotalCoins) goTotalCoins.textContent = String(ms.pawCoins);
+      if (startNudge) {
+        if (ms.nextGoalNudge) {
+          startNudge.textContent = ms.nextGoalNudge;
+          startNudge.classList.remove('hidden');
+        } else {
+          startNudge.classList.add('hidden');
+        }
+      }
+      if (goNudge && ms.nextGoalNudge) {
+        goNudge.textContent = ms.nextGoalNudge;
+        goNudge.classList.remove('hidden');
+      }
+    }
+
     function onHUDUpdate(st) {
       var levelKey = st.level + '|' + st.biomeName;
       if (levelKey !== lastRenderedLevelKey) {
@@ -97,6 +198,24 @@
         hudMice.textContent = 'Myšky: ' + st.miceCollected + ' / ' + st.miceGoal;
         var pct = st.miceGoal > 0 ? Math.min(100, (st.miceCollected / st.miceGoal) * 100) : 0;
         hudMiceBar.style.width = pct + '%';
+      }
+
+      if (hudFeverPill && hudFeverBar) {
+        var fPct = Math.max(0, Math.min(100, Math.round(st.feverCharge || 0)));
+        var fKey = fPct + '|' + (st.feverActive ? '1' : '0');
+        if (fKey !== lastRenderedFeverKey) {
+          lastRenderedFeverKey = fKey;
+          hudFeverBar.style.width = fPct + '%';
+          hudFeverPill.classList.toggle('active', !!st.feverActive);
+          if (hudFeverLabel) {
+            hudFeverLabel.textContent = st.feverActive ? 'RUSH ×2!' : 'RUSH';
+          }
+        }
+      }
+
+      if (hudCoins && st.pawCoins !== lastRenderedCoins) {
+        lastRenderedCoins = st.pawCoins;
+        hudCoins.textContent = String(st.pawCoins);
       }
 
       if (st.score !== lastRenderedScore) {
@@ -113,6 +232,7 @@
 
       if (hudStatus) {
         var badges = [];
+        if (st.feverActive) badges.push('MŇAU RUSH!');
         if (st.comboMult > 1) badges.push('×' + st.comboMult);
         if (st.hasShield) badges.push('Štít');
         if (st.magnetTimer > 0) badges.push('Magnet ' + Math.ceil(st.magnetTimer) + 's');
@@ -122,63 +242,25 @@
           lastRenderedStatusKey = statusText;
           hudStatus.textContent = statusText;
           hudStatus.classList.toggle('hidden', !statusText);
-          hudStatus.classList.toggle('partner', !!st.tomcatActive && !st.hasShield && st.magnetTimer <= 0);
+          hudStatus.classList.toggle('partner', !!st.tomcatActive && !st.hasShield && st.magnetTimer <= 0 && !st.feverActive);
         }
       }
     }
 
-    function renderWardrobe() {
-      if (!skinButtons || !accButtons || typeof game.getWardrobeState !== 'function') return;
-      var w = game.getWardrobeState();
-      if (wardrobeHint) {
-        wardrobeHint.textContent = 'Nasbírané myšky celkem: ' + w.lifetimeMice;
-      }
-
-      skinButtons.innerHTML = '';
-      for (var i = 0; i < w.skins.length; i++) {
-        (function (item) {
-          var btn = document.createElement('button');
-          btn.type = 'button';
-          var unlocked = w.lifetimeMice >= item.cost;
-          btn.className = 'wardrobe-btn' + (w.skin === item.id ? ' active' : '');
-          btn.disabled = !unlocked;
-          btn.textContent = unlocked ? item.label : (item.label + ' (' + item.cost + ')');
-          btn.addEventListener('click', function () {
-            if (window.Catto.Audio) { window.Catto.Audio.unlock(); window.Catto.Audio.playClick(); }
-            if (game.setSkin(item.id)) renderWardrobe();
-          });
-          skinButtons.appendChild(btn);
-        })(w.skins[i]);
-      }
-
-      accButtons.innerHTML = '';
-      for (var j = 0; j < w.accessories.length; j++) {
-        (function (item) {
-          var btn = document.createElement('button');
-          btn.type = 'button';
-          var unlocked = w.lifetimeMice >= item.cost;
-          btn.className = 'wardrobe-btn' + (w.accessory === item.id ? ' active' : '');
-          btn.disabled = !unlocked;
-          btn.textContent = unlocked ? item.label : (item.label + ' (' + item.cost + ')');
-          btn.addEventListener('click', function () {
-            if (window.Catto.Audio) { window.Catto.Audio.unlock(); window.Catto.Audio.playClick(); }
-            if (game.setAccessory(item.id)) renderWardrobe();
-          });
-          accButtons.appendChild(btn);
-        })(w.accessories[j]);
-      }
-    }
-
     function onStateChange(st) {
-      overlayStart.classList.toggle('hidden', st.state !== 'start');
+      if (st.state === 'playing' && shopOpen) {
+        closeShop();
+      }
+
+      overlayStart.classList.toggle('hidden', st.state !== 'start' || shopOpen);
       overlayPause.classList.toggle('hidden', st.state !== 'paused');
-      overlayGameOver.classList.toggle('hidden', st.state !== 'gameover');
+      overlayGameOver.classList.toggle('hidden', st.state !== 'gameover' || shopOpen);
 
       pauseIcon.textContent = st.state === 'paused' ? '▶' : '❚❚';
       btnPause.disabled = (st.state === 'start' || st.state === 'gameover');
 
       if (st.state === 'start') {
-        renderWardrobe();
+        refreshCoinBadges();
         if (st.bestScore > 0) {
           startBest.textContent = String(st.bestScore);
           startBestWrap.classList.remove('hidden');
@@ -193,12 +275,344 @@
         goScore.textContent = String(st.score);
         goBest.textContent = String(st.bestScore);
         goNewRecord.classList.toggle('hidden', !st.isNewRecord);
+
+        var reward = st.lastRunReward;
+        if (reward) {
+          if (goEarnedCoins) {
+            goEarnedCoins.textContent = '+' + reward.earnedCoins + ' 🐾 Tlapky získány';
+          }
+          if (goTotalCoins) {
+            goTotalCoins.textContent = String(reward.totalCoins);
+          }
+          if (goNudge) {
+            if (reward.nextGoalNudge) {
+              goNudge.textContent = reward.nextGoalNudge;
+              goNudge.classList.remove('hidden');
+            } else {
+              goNudge.classList.add('hidden');
+            }
+          }
+          if (goCompletedList) {
+            var items = reward.completedItems || [];
+            if (items.length > 0) {
+              var html = '<div class="go-completed-title">Splněno v tomto běhu:</div>';
+              for (var i = 0; i < items.length; i++) {
+                var icon = items[i].kind === 'achievement' ? '🏆' : '★';
+                html += '<div class="go-completed-item">' + icon + ' ' + items[i].title + ' <strong>+' + items[i].reward + ' 🐾</strong></div>';
+              }
+              goCompletedList.innerHTML = html;
+              goCompletedList.classList.remove('hidden');
+            } else {
+              goCompletedList.classList.add('hidden');
+            }
+          }
+        }
+        refreshCoinBadges();
       }
+    }
+
+    // --- Shop & Missions Modal ---
+
+    function renderShop() {
+      var meta = window.Catto.Meta;
+      if (!meta || !shopContent) return;
+      var ms = meta.getState();
+
+      if (shopCoins) shopCoins.textContent = String(ms.pawCoins);
+      refreshCoinBadges();
+
+      for (var t = 0; t < shopTabs.length; t++) {
+        var isAct = shopTabs[t].getAttribute('data-tab') === activeShopTab;
+        shopTabs[t].classList.toggle('active', isAct);
+        shopTabs[t].setAttribute('aria-selected', isAct ? 'true' : 'false');
+      }
+
+      shopContent.innerHTML = '';
+
+      if (activeShopTab === 'skins') {
+        var grid = document.createElement('div');
+        grid.className = 'shop-grid';
+        for (var i = 0; i < ms.SKINS.length; i++) {
+          (function (skin) {
+            var owned = hasId(ms.ownedSkins, skin.id);
+            var equipped = ms.skin === skin.id;
+            var canAfford = ms.pawCoins >= skin.cost;
+
+            var card = document.createElement('div');
+            card.className = 'shop-item' + (equipped ? ' equipped' : '');
+
+            var info = document.createElement('div');
+            info.className = 'shop-item-info';
+            info.innerHTML = '<div class="shop-item-name">' + skin.label + '</div><div class="shop-item-desc">' + skin.desc + '</div>';
+            card.appendChild(info);
+
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            if (equipped) {
+              btn.className = 'shop-action-btn is-active';
+              btn.textContent = '✓ Aktivní';
+              btn.disabled = true;
+            } else if (owned) {
+              btn.className = 'shop-action-btn is-equip';
+              btn.textContent = 'Použít';
+            } else {
+              btn.className = 'shop-action-btn is-buy';
+              btn.textContent = 'Odemknout (' + skin.cost + ' 🐾)';
+              btn.disabled = !canAfford;
+            }
+
+            btn.addEventListener('click', function () {
+              var audio = window.Catto.Audio;
+              if (audio) audio.unlock();
+              var res = meta.buyOrEquipSkin(skin.id);
+              if (res && res.ok) {
+                if (audio) {
+                  if (res.action === 'bought' && typeof audio.playPurchase === 'function') {
+                    audio.playPurchase();
+                  } else {
+                    audio.playClick();
+                  }
+                }
+                if (res.newlyCompleted && res.newlyCompleted.length > 0) {
+                  for (var k = 0; k < res.newlyCompleted.length; k++) {
+                    enqueueToast(res.newlyCompleted[k]);
+                  }
+                  if (audio && typeof audio.playMissionComplete === 'function') {
+                    audio.playMissionComplete();
+                  }
+                }
+                if (typeof game.syncFromMeta === 'function') game.syncFromMeta();
+                renderShop();
+              }
+            });
+
+            card.appendChild(btn);
+            grid.appendChild(card);
+          })(ms.SKINS[i]);
+        }
+        shopContent.appendChild(grid);
+        return;
+      }
+
+      if (activeShopTab === 'accessories') {
+        var accGrid = document.createElement('div');
+        accGrid.className = 'shop-grid';
+        for (var j = 0; j < ms.ACCESSORIES.length; j++) {
+          (function (acc) {
+            var owned = hasId(ms.ownedAccessories, acc.id);
+            var equipped = ms.accessory === acc.id;
+            var canAfford = ms.pawCoins >= acc.cost;
+
+            var card = document.createElement('div');
+            card.className = 'shop-item' + (equipped ? ' equipped' : '');
+
+            var info = document.createElement('div');
+            info.className = 'shop-item-info';
+            info.innerHTML = '<div class="shop-item-name">' + acc.label + '</div><div class="shop-item-desc">' + acc.desc + '</div>';
+            card.appendChild(info);
+
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            if (equipped) {
+              btn.className = 'shop-action-btn is-active';
+              btn.textContent = '✓ Aktivní';
+              btn.disabled = true;
+            } else if (owned) {
+              btn.className = 'shop-action-btn is-equip';
+              btn.textContent = 'Použít';
+            } else {
+              btn.className = 'shop-action-btn is-buy';
+              btn.textContent = 'Odemknout (' + acc.cost + ' 🐾)';
+              btn.disabled = !canAfford;
+            }
+
+            btn.addEventListener('click', function () {
+              var audio = window.Catto.Audio;
+              if (audio) audio.unlock();
+              var res = meta.buyOrEquipAccessory(acc.id);
+              if (res && res.ok) {
+                if (audio) {
+                  if (res.action === 'bought' && typeof audio.playPurchase === 'function') {
+                    audio.playPurchase();
+                  } else {
+                    audio.playClick();
+                  }
+                }
+                if (res.newlyCompleted && res.newlyCompleted.length > 0) {
+                  for (var k = 0; k < res.newlyCompleted.length; k++) {
+                    enqueueToast(res.newlyCompleted[k]);
+                  }
+                  if (audio && typeof audio.playMissionComplete === 'function') {
+                    audio.playMissionComplete();
+                  }
+                }
+                if (typeof game.syncFromMeta === 'function') game.syncFromMeta();
+                renderShop();
+              }
+            });
+
+            card.appendChild(btn);
+            accGrid.appendChild(card);
+          })(ms.ACCESSORIES[j]);
+        }
+        shopContent.appendChild(accGrid);
+        return;
+      }
+
+      if (activeShopTab === 'upgrades') {
+        var upgList = document.createElement('div');
+        upgList.className = 'shop-list';
+        for (var u = 0; u < ms.UPGRADES.length; u++) {
+          (function (upg) {
+            var lvl = ms.upgrades[upg.id] || 0;
+            var isMax = lvl >= upg.maxLevel;
+            var nextCost = isMax ? 0 : upg.costs[lvl];
+            var canAfford = !isMax && ms.pawCoins >= nextCost;
+            var pct = Math.round((lvl / upg.maxLevel) * 100);
+
+            var card = document.createElement('div');
+            card.className = 'shop-row-card';
+
+            var left = document.createElement('div');
+            left.className = 'shop-row-main';
+            left.innerHTML =
+              '<div class="shop-item-name">' + upg.label + ' <span class="shop-lvl-tag">Úr. ' + lvl + '/' + upg.maxLevel + '</span></div>' +
+              '<div class="shop-item-desc">' + upg.desc + '</div>' +
+              '<div class="shop-progress-track"><div class="shop-progress-fill" style="width:' + pct + '%"></div></div>';
+            card.appendChild(left);
+
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            if (isMax) {
+              btn.className = 'shop-action-btn is-active';
+              btn.textContent = '★ MAX';
+              btn.disabled = true;
+            } else {
+              btn.className = 'shop-action-btn is-buy';
+              btn.textContent = 'Vylepšit (' + nextCost + ' 🐾)';
+              btn.disabled = !canAfford;
+            }
+
+            btn.addEventListener('click', function () {
+              var audio = window.Catto.Audio;
+              if (audio) audio.unlock();
+              var res = meta.buyUpgrade(upg.id);
+              if (res && res.ok) {
+                if (audio && typeof audio.playPurchase === 'function') {
+                  audio.playPurchase();
+                }
+                if (typeof game.syncFromMeta === 'function') game.syncFromMeta();
+                renderShop();
+              }
+            });
+
+            card.appendChild(btn);
+            upgList.appendChild(card);
+          })(ms.UPGRADES[u]);
+        }
+        shopContent.appendChild(upgList);
+        return;
+      }
+
+      // Tab 4: Mise & Odznaky
+      var mSection = document.createElement('div');
+      mSection.className = 'shop-list';
+
+      var mHeader = document.createElement('div');
+      mHeader.className = 'shop-section-heading';
+      mHeader.textContent = 'Aktivní mise (splň pro okamžitou odměnu!)';
+      mSection.appendChild(mHeader);
+
+      for (var m = 0; m < ms.activeMissions.length; m++) {
+        var mis = ms.activeMissions[m];
+        var mPct = mis.target > 0 ? Math.min(100, Math.round((mis.progress / mis.target) * 100)) : 0;
+        var mCard = document.createElement('div');
+        mCard.className = 'shop-row-card mission-card';
+        mCard.innerHTML =
+          '<div class="shop-row-main">' +
+            '<div class="shop-item-name">★ ' + mis.title + '</div>' +
+            '<div class="shop-progress-track"><div class="shop-progress-fill" style="width:' + mPct + '%"></div></div>' +
+            '<div class="shop-item-desc">' + mis.progress + ' / ' + mis.target + '</div>' +
+          '</div>' +
+          '<div class="mission-reward-pill">+' + mis.reward + ' 🐾</div>';
+        mSection.appendChild(mCard);
+      }
+
+      var aHeader = document.createElement('div');
+      aHeader.className = 'shop-section-heading';
+      aHeader.textContent = 'Odznaky';
+      mSection.appendChild(aHeader);
+
+      for (var a = 0; a < ms.achievements.length; a++) {
+        var ach = ms.achievements[a];
+        var aPct = ach.target > 0 ? Math.min(100, Math.round((ach.progress / ach.target) * 100)) : 0;
+        var aCard = document.createElement('div');
+        aCard.className = 'shop-row-card achievement-card' + (ach.unlocked ? ' unlocked' : '');
+        aCard.innerHTML =
+          '<div class="shop-row-main">' +
+            '<div class="shop-item-name">' + (ach.unlocked ? '🏆 ' : '🔒 ') + ach.title + '</div>' +
+            '<div class="shop-item-desc">' + ach.desc + ' (' + ach.progress + '/' + ach.target + ')</div>' +
+            '<div class="shop-progress-track"><div class="shop-progress-fill' + (ach.unlocked ? ' done' : '') + '" style="width:' + aPct + '%"></div></div>' +
+          '</div>' +
+          '<div class="mission-reward-pill' + (ach.unlocked ? ' done' : '') + '">' + (ach.unlocked ? '✓' : ('+' + ach.reward + ' 🐾')) + '</div>';
+        mSection.appendChild(aCard);
+      }
+
+      shopContent.appendChild(mSection);
+    }
+
+    function openShop(tab) {
+      if (tab) activeShopTab = tab;
+      shopOpen = true;
+      if (window.Catto.Audio) {
+        window.Catto.Audio.unlock();
+        window.Catto.Audio.playClick();
+      }
+      if (overlayShop) overlayShop.classList.remove('hidden');
+      overlayStart.classList.add('hidden');
+      overlayGameOver.classList.add('hidden');
+      renderShop();
+    }
+
+    function closeShop() {
+      shopOpen = false;
+      if (window.Catto.Audio) {
+        window.Catto.Audio.playClick();
+      }
+      if (overlayShop) overlayShop.classList.add('hidden');
+      var st = game.getState();
+      overlayStart.classList.toggle('hidden', st.state !== 'start');
+      overlayGameOver.classList.toggle('hidden', st.state !== 'gameover');
+      refreshCoinBadges();
+    }
+
+    for (var ti = 0; ti < shopTabs.length; ti++) {
+      (function (tabBtn) {
+        tabBtn.addEventListener('click', function () {
+          if (window.Catto.Audio) {
+            window.Catto.Audio.unlock();
+            window.Catto.Audio.playClick();
+          }
+          activeShopTab = tabBtn.getAttribute('data-tab') || 'skins';
+          renderShop();
+        });
+      })(shopTabs[ti]);
+    }
+
+    if (btnOpenShopStart) {
+      btnOpenShopStart.addEventListener('click', function () { openShop('skins'); });
+    }
+    if (btnOpenShopOver) {
+      btnOpenShopOver.addEventListener('click', function () { openShop('skins'); });
+    }
+    if (btnCloseShop) {
+      btnCloseShop.addEventListener('click', closeShop);
     }
 
     var game = new window.Catto.GameEngine(canvas, {
       onHUDUpdate: onHUDUpdate,
-      onStateChange: onStateChange
+      onStateChange: onStateChange,
+      onToast: enqueueToast
     });
 
     // Expose instance for debugging and verification
@@ -248,6 +662,14 @@
 
     window.addEventListener('keydown', function (e) {
       var code = e.code;
+
+      if (shopOpen) {
+        if (code === 'Escape') {
+          e.preventDefault();
+          closeShop();
+        }
+        return;
+      }
 
       if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') {
         e.preventDefault();

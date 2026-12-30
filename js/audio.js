@@ -666,6 +666,124 @@
       });
     },
 
+    // Exciting energetic ascending 8-bit synth chord for Mňau Rush activation
+    playFeverStart: function () {
+      if (!canPlaySound()) {
+        return;
+      }
+      var arp = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568.0]; // C5 E5 G5 C6 E6 G6
+      for (var i = 0; i < arp.length; i++) {
+        var d = i * 0.042;
+        playTone({
+          type: 'square',
+          freq: arp[i],
+          duration: 0.16,
+          volume: 0.16,
+          attack: 0.005,
+          delay: d
+        });
+        playTone({
+          type: 'triangle',
+          freq: arp[i] * 0.5,
+          duration: 0.18,
+          volume: 0.15,
+          attack: 0.005,
+          delay: d
+        });
+      }
+      // Bright chord bloom at peak
+      playTone({ type: 'sine', freq: 1046.5, duration: 0.34, volume: 0.16, attack: 0.01, delay: 0.22 });
+      playTone({ type: 'sine', freq: 1318.5, duration: 0.34, volume: 0.14, attack: 0.01, delay: 0.22 });
+      playTone({ type: 'sine', freq: 1568.0, duration: 0.34, volume: 0.14, attack: 0.01, delay: 0.22 });
+    },
+
+    // Crisp quick high-pitched "whoosh-ding" reward blip for near-miss jumps
+    playNearMiss: function () {
+      if (!canPlaySound()) {
+        return;
+      }
+      playNoiseBurst(0.055, 0.08, 0, 2600);
+      playTone({
+        type: 'triangle',
+        freq: 987.77, // B5
+        endFreq: 1479.98, // F#6
+        duration: 0.09,
+        volume: 0.18,
+        attack: 0.003
+      });
+      playTone({
+        type: 'sine',
+        freq: 1975.53, // B6 sparkle ding
+        duration: 0.12,
+        volume: 0.14,
+        attack: 0.003,
+        delay: 0.04
+      });
+    },
+
+    // Joyful celebratory 4-note achievement / mission fanfare
+    playMissionComplete: function () {
+      if (!canPlaySound()) {
+        return;
+      }
+      var notes = [
+        { f: 659.25, d: 0.00, dur: 0.10 }, // E5
+        { f: 783.99, d: 0.09, dur: 0.10 }, // G5
+        { f: 987.77, d: 0.18, dur: 0.10 }, // B5
+        { f: 1318.5, d: 0.27, dur: 0.30 }  // E6
+      ];
+      for (var i = 0; i < notes.length; i++) {
+        var n = notes[i];
+        playTone({
+          type: 'triangle',
+          freq: n.f,
+          duration: n.dur,
+          volume: 0.21,
+          attack: 0.005,
+          delay: n.d
+        });
+        playTone({
+          type: 'square',
+          freq: n.f * 0.5,
+          duration: n.dur * 0.85,
+          volume: 0.10,
+          attack: 0.005,
+          delay: n.d
+        });
+      }
+    },
+
+    // Satisfying retro shop unlock chime
+    playPurchase: function () {
+      if (!canPlaySound()) {
+        return;
+      }
+      playTone({
+        type: 'square',
+        freq: 783.99, // G5
+        duration: 0.07,
+        volume: 0.15,
+        attack: 0.004,
+        delay: 0
+      });
+      playTone({
+        type: 'triangle',
+        freq: 1046.5, // C6
+        duration: 0.08,
+        volume: 0.20,
+        attack: 0.004,
+        delay: 0.06
+      });
+      playTone({
+        type: 'triangle',
+        freq: 1568.0, // G6
+        duration: 0.22,
+        volume: 0.20,
+        attack: 0.005,
+        delay: 0.12
+      });
+    },
+
     // Procedural chiptune background melody
     startMusic: function (level) {
       try {

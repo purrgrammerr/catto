@@ -920,3 +920,518 @@ kbd {
     display: none;
   }
 }
+
+
+/* ============================================================
+   Addictive Meta-Progression: Mňau Rush, Tlapky, Toast & Shop
+   ============================================================ */
+
+/* HUD Fever (Mňau Rush) Meter */
+.hud-fever {
+  gap: 6px;
+  border-color: #6b4e9e;
+  color: #f4d9ff;
+}
+
+.fever-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.fever-track {
+  display: inline-block;
+  width: 58px;
+  height: 10px;
+  background: #0d1026;
+  border: 2px solid #59448f;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.fever-fill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #ff6b7a, #ffbe76, #ffd95a);
+  transition: width 0.14s ease-out;
+}
+
+.hud-fever.active {
+  border-color: #ffd95a;
+  color: #ffd95a;
+  box-shadow: 0 0 14px rgba(255, 217, 90, 0.55);
+  animation: feverPulse 0.5s ease-in-out infinite alternate;
+}
+
+.hud-fever.active .fever-fill {
+  background: linear-gradient(90deg, #ff6b7a, #ffd95a, #5ce1a6, #70a1ff, #d980fa);
+}
+
+@keyframes feverPulse {
+  from { filter: brightness(1); }
+  to { filter: brightness(1.22); }
+}
+
+/* HUD & Card Tlapky Coin Badge */
+.hud-coins {
+  border-color: #9e7a2b;
+  background: #241f40;
+  color: var(--gold);
+}
+
+.hud-coins strong {
+  color: var(--gold);
+  font-size: 14px;
+}
+
+.start-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.start-top-row .pixel-badge {
+  margin-bottom: 0;
+}
+
+.coin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gold);
+  background: rgba(255, 217, 90, 0.12);
+  border: 2px solid rgba(255, 217, 90, 0.5);
+  border-radius: 4px;
+}
+
+.start-nudge {
+  margin-bottom: 10px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: #ffe8a3;
+  background: rgba(255, 217, 90, 0.1);
+  border: 1px dashed rgba(255, 217, 90, 0.45);
+  border-radius: 5px;
+}
+
+/* Non-blocking Mission / Achievement Toast */
+.toast-banner {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 24px);
+  padding: 8px 14px;
+  background: linear-gradient(180deg, #252c6b 0%, #171c47 100%);
+  border: 2px solid var(--gold);
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 2px #090b1a,
+    0 8px 24px rgba(0, 0, 0, 0.55),
+    0 0 18px rgba(255, 217, 90, 0.35);
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+  pointer-events: none;
+  z-index: 90;
+}
+
+.toast-icon {
+  color: var(--gold);
+  font-size: 15px;
+}
+
+.toast-reward {
+  padding: 2px 7px;
+  background: rgba(255, 217, 90, 0.18);
+  border: 1px solid rgba(255, 217, 90, 0.55);
+  border-radius: 3px;
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.toast-pop {
+  animation: toastSlide 0.25s ease-out;
+}
+
+@keyframes toastSlide {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -14px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* Game Over Reward & Nudge */
+.go-reward-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 8px;
+  padding: 9px 12px;
+  background: rgba(255, 217, 90, 0.12);
+  border: 2px solid rgba(255, 217, 90, 0.5);
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.go-earned {
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.go-balance {
+  color: #e4e9ff;
+}
+
+.go-completed {
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  text-align: left;
+  background: rgba(92, 225, 166, 0.1);
+  border: 1px solid rgba(92, 225, 166, 0.45);
+  border-radius: 5px;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.go-completed-title {
+  color: var(--success);
+  font-weight: 700;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.go-completed-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: #f4f6ff;
+}
+
+.go-completed-item strong {
+  color: var(--gold);
+}
+
+.go-nudge {
+  margin-bottom: 10px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: #ffe8a3;
+  background: rgba(101, 118, 214, 0.18);
+  border: 1px solid rgba(101, 118, 214, 0.5);
+  border-radius: 5px;
+}
+
+/* Shop & Missions Modal */
+.shop-card {
+  width: min(100%, 580px);
+  max-height: 90dvh;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: left;
+  overflow: hidden;
+}
+
+.shop-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.shop-title {
+  font-size: 20px;
+  color: var(--accent-bright);
+  letter-spacing: 0.04em;
+}
+
+.shop-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.shop-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.shop-tab {
+  padding: 8px 6px;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: #14193d;
+  border: 2px solid #303a78;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.shop-tab:hover {
+  color: #ffffff;
+  background: #21285c;
+}
+
+.shop-tab.active {
+  color: #161326;
+  background: linear-gradient(180deg, #ffbe76 0%, #ff9f43 100%);
+  border-color: #ffe0b2;
+}
+
+.shop-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.shop-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px;
+  background: rgba(9, 12, 30, 0.72);
+  border: 2px solid #2e3773;
+  border-radius: 6px;
+}
+
+.shop-item.equipped {
+  border-color: var(--gold);
+  box-shadow: 0 0 12px rgba(255, 217, 90, 0.2);
+}
+
+.shop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shop-row-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: rgba(9, 12, 30, 0.72);
+  border: 2px solid #2e3773;
+  border-radius: 6px;
+}
+
+.shop-row-card.unlocked {
+  border-color: rgba(92, 225, 166, 0.6);
+}
+
+.shop-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.shop-item-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.shop-lvl-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 5px;
+  font-size: 11px;
+  color: var(--gold);
+  background: rgba(255, 217, 90, 0.14);
+  border-radius: 3px;
+}
+
+.shop-item-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.shop-progress-track {
+  width: 100%;
+  height: 8px;
+  background: #0b0e24;
+  border: 1px solid #353f82;
+  border-radius: 3px;
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.shop-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #ff9f43, #ffd95a);
+  transition: width 0.2s ease;
+}
+
+.shop-progress-fill.done {
+  background: linear-gradient(90deg, #3ac78c, #5ce1a6);
+}
+
+.shop-action-btn {
+  padding: 7px 10px;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  border: 2px solid transparent;
+}
+
+.shop-action-btn.is-active {
+  color: #16182c;
+  background: var(--success);
+  border-color: #a6f5d2;
+  cursor: default;
+}
+
+.shop-action-btn.is-equip {
+  color: #ffffff;
+  background: #2b3578;
+  border-color: #5c6cc7;
+}
+
+.shop-action-btn.is-equip:hover {
+  background: #394696;
+}
+
+.shop-action-btn.is-buy {
+  color: #181326;
+  background: linear-gradient(180deg, #ffd95a 0%, #ff9f43 100%);
+  border-color: #ffe8a3;
+}
+
+.shop-action-btn.is-buy:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: grayscale(0.5);
+}
+
+.shop-section-heading {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent-bright);
+  margin-top: 4px;
+}
+
+.mission-reward-pill {
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--gold);
+  background: rgba(255, 217, 90, 0.14);
+  border: 1px solid rgba(255, 217, 90, 0.5);
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.mission-reward-pill.done {
+  color: #16182c;
+  background: var(--success);
+  border-color: #a6f5d2;
+}
+
+/* Mobile Portrait adjustments for Shop & HUD Fever */
+@media (max-width: 780px) {
+  .fever-track {
+    width: 36px;
+  }
+
+  .shop-card {
+    padding: 12px;
+    max-height: 92dvh;
+  }
+
+  .shop-tabs {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 5px;
+  }
+
+  .shop-tab {
+    padding: 7px 6px;
+    font-size: 11px;
+  }
+
+  .shop-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .shop-row-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .shop-action-btn {
+    width: 100%;
+    padding: 9px 10px;
+  }
+}
+
+/* Mobile Landscape adjustments for Shop & HUD Fever */
+@media (max-height: 520px) {
+  .fever-track {
+    width: 32px;
+    height: 8px;
+  }
+
+  .shop-card {
+    width: min(100%, 660px);
+    max-height: 94dvh;
+    padding: 10px 14px;
+    gap: 8px;
+  }
+
+  .shop-title {
+    font-size: 16px;
+  }
+
+  .shop-tabs {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .shop-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .go-reward-box {
+    margin: 6px 0;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+}

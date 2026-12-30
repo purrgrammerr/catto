@@ -109,6 +109,7 @@
     this.sprites = window.Catto.Sprites;
     this.biomes = window.Catto.Biomes;
     this.audio = window.Catto.Audio;
+    this.meta = window.Catto.Meta || null;
 
     // Physics tuning
     this.GRAVITY = 2180;
@@ -136,14 +137,22 @@
     this.catSkin = loadStorageStr(SKIN_KEY, 'ginger');
     this.catAccessory = loadStorageStr(ACC_KEY, 'none');
 
-    // Combo, power-ups & Tomcat partner (joins after completing Level 5!)
+    // Combo, power-ups, Fever (Mňau Rush) & Tomcat partner (joins after completing Level 5!)
     this.combo = 0;
+    this.maxComboThisRun = 0;
     this.comboTimer = 0;
     this.magnetTimer = 0;
     this.hasShield = false;
+    this.feverCharge = 0;
+    this.feverTimer = 0;
+    this.FEVER_DURATION = 5.5;
+    this.runCompletedItems = [];
+    this.lastRunReward = null;
     this.speechBubble = { text: '', timer: 0 };
     this.tomcat = { active: false, x: 92, y: 0, vy: 0, onGround: true };
     this.catTrail = [];
+
+    this.syncAppearanceFromMeta();
 
     // World & timing
     this.scrollX = 0;
@@ -291,9 +300,16 @@
     this.floatingTexts = [];
 
     this.combo = 0;
+    this.maxComboThisRun = 0;
     this.comboTimer = 0;
     this.magnetTimer = 0;
-    this.hasShield = false;
+    var bonuses = this.getMetaBonuses();
+    this.hasShield = !!bonuses.startWithShield;
+    this.feverCharge = 0;
+    this.feverTimer = 0;
+    this.runCompletedItems = [];
+    this.lastRunReward = null;
+    this.syncAppearanceFromMeta();
     this.speechBubble = { text: '', timer: 0 };
     this.tomcat.active = false;
     this.tomcat.x = this.cat.x - 58;
@@ -483,6 +499,8 @@
       this.spawnConfetti(34);
       this.showSpeech('Ahoj! ♥', 1.6);
       this.addFloatingText(this.cat.x + 20, this.cat.y - 20, 'KOCOUR! +500 ★', '#ffd95a', 1.6);
+      this.recordMetaEvent('reunion', 1);
+      this.recordMetaEvent('level', this.level);
       if (this.audio) {
         if (typeof this.audio.playReunion === 'function') {
           this.audio.playReunion();
@@ -498,6 +516,7 @@
       this.spawnConfetti(36);
       this.showSpeech('Mňau!', 1.1);
       this.addFloatingText(this.cat.x + 20, this.cat.y - 16, 'LEVEL UP! +100', '#ffd95a', 1.35);
+      this.recordMetaEvent('level', this.level);
       if (this.audio) {
         this.audio.playLevelUp();
         if (typeof this.audio.setMusicLevel === 'function') {
@@ -507,6 +526,83 @@
     }
 
     this.notifyHUD();
+  };
+
+  GameEngine.prototype.getMetaBonuses = function () {
+    if (this.meta && typeof this.meta.getUpgradeBonuses === 'function') {
+      return this.meta.getUpgradeBonuses();
+    }
+    return {
+      magnetDuration: 6.5,
+      magnetRadius: 220,
+      goldenChanceBonus: 0,
+      powerupFreqMult: 1,
+      comboWindow: 2.8,
+      feverChargeMult: 1,
+      startWithShield: false,
+      coinMult: 1
+    };
+  };
+
+  GameEngine.prototype.syncAppearanceFromMeta = function () {
+    if (this.meta && typeof this.meta.getState === 'function') {
+      var ms = this.meta.getState();
+      if (ms.skin) this.catSkin = ms.skin;
+      if (ms.accessory) this.catAccessory = ms.accessory;
+    }
+  };
+
+  GameEngine.prototype.syncFromMeta = function () {
+    this.syncAppearanceFromMeta();
+    this.notifyHUD();
+  };
+
+  GameEngine.prototype.recordMetaEvent = function (type, value) {
+    if (!this.meta || typeof this.meta.recordEvent !== 'function') return [];
+    var completed = this.meta.recordEvent(type, value) || [];
+    if (completed.length > 0) {
+      for (var i = 0; i < completed.length; i++) {
+        this.runCompletedItems.push(completed[i]);
+        if (this.callbacks && typeof this.callbacks.onToast === 'function') {
+          this.callbacks.onToast(completed[i]);
+        }
+      }
+      if (this.audio && typeof this.audio.playMissionComplete === 'function') {
+        this.audio.playMissionComplete();
+      }
+    }
+    return completed;
+  };
+
+  GameEngine.prototype.addFeverCharge = function (baseAmount) {
+    if (this.feverTimer > 0) return;
+    var bonuses = this.getMetaBonuses();
+    this.feverCharge = Math.min(100, this.feverCharge + baseAmount * (bonuses.feverChargeMult || 1));
+    if (this.feverCharge >= 100) {
+      this.activateFever();
+    }
+  };
+
+  GameEngine.prototype.activateFever = function () {
+    this.feverCharge = 100;
+    this.feverTimer = this.FEVER_DURATION;
+    this.showSpeech('MŇAU RUSH! ★', 1.35);
+    this.addFloatingText(this.cat.x + 24, this.cat.y - 24, 'MŇAU RUSH! ×2', '#ffd95a', 1.5);
+    this.spawnConfetti(26);
+    if (this.audio) {
+      if (typeof this.audio.playFeverStart === 'function') {
+        this.audio.playFeverStart();
+      } else {
+        this.audio.playLevelUp();
+      }
+    }
+    this.recordMetaEvent('fever', 1);
+    this.notifyHUD();
+  };
+
+  GameEngine.prototype.triggerFever = function () {
+    if (this.state !== 'playing') return;
+    this.activateFever();
   };
 
   GameEngine.prototype.showSpeech = function (text, duration) {
@@ -596,10 +692,30 @@
     var speed = this.currentSpeed;
     var groundY = this.getGroundY();
 
-    // Scroll & distance score
+    // Scroll & distance score (×2 during Mňau Rush!)
     this.scrollX += speed * dt;
-    this.score += (speed * dt) / 36;
+    var feverMult = this.feverTimer > 0 ? 2 : 1;
+    this.score += ((speed * dt) / 36) * feverMult;
     this.checkBestScore();
+
+    // Mňau Rush (Fever Mode) countdown & rainbow-gold trail
+    if (this.feverTimer > 0) {
+      this.feverTimer = Math.max(0, this.feverTimer - dt);
+      this.feverCharge = (this.feverTimer / this.FEVER_DURATION) * 100;
+      if (Math.random() < 0.75) {
+        this.particles.push({
+          x: this.cat.x + 6 + randRange(-4, 6),
+          y: this.cat.y + randRange(8, this.cat.h - 8),
+          vx: -speed * 0.45 + randRange(-30, 10),
+          vy: randRange(-25, 25),
+          size: Math.floor(randRange(4, 8)),
+          color: pickRandom(CONFETTI_COLORS),
+          life: randRange(0.24, 0.42),
+          maxLife: 0.42,
+          gravity: 10
+        });
+      }
+    }
 
     // Timers
     if (this.cat.invulnTimer > 0) {
@@ -809,7 +925,8 @@
         aerial: true,
         speedMult: 1.08,
         bobPhase: Math.random() * Math.PI * 2,
-        bobAmp: 7
+        bobAmp: 7,
+        nearMissed: false
       });
 
       // Optionally place a mouse underneath a high-flying aerial obstacle
@@ -826,7 +943,8 @@
         w: gDims.w,
         h: gDims.h,
         aerial: false,
-        speedMult: 1
+        speedMult: 1,
+        nearMissed: false
       };
       this.obstacles.push(firstObs);
 
@@ -844,7 +962,8 @@
           w: gDims2.w,
           h: gDims2.h,
           aerial: false,
-          speedMult: 1
+          speedMult: 1,
+          nearMissed: false
         });
         totalWidth += gapBetween + gDims2.w;
       }
@@ -867,7 +986,8 @@
   };
 
   GameEngine.prototype.spawnSingleMouse = function (x, y, forceGolden) {
-    var goldenChance = (this.config && this.config.goldenMouseChance) || 0.14;
+    var bonuses = this.getMetaBonuses();
+    var goldenChance = ((this.config && this.config.goldenMouseChance) || 0.14) + (bonuses.goldenChanceBonus || 0);
     var isGolden = forceGolden === true ? true : (Math.random() < goldenChance);
     this.mice.push({
       x: x,
@@ -929,6 +1049,7 @@
         b.bounceAnim = 1;
         this.spawnSparkles(b.x + b.w * 0.5, b.y, 14, '#66f7ff');
         this.addFloatingText(b.x + b.w * 0.5, b.y - 16, 'VZHŮRU! ☁', '#66f7ff', 0.95);
+        this.recordMetaEvent('bounce', 1);
         if (this.audio && typeof this.audio.playBounce === 'function') {
           this.audio.playBounce();
         } else if (this.audio) {
@@ -1014,7 +1135,8 @@
       h: 30,
       phase: Math.random() * Math.PI * 2
     });
-    this.powerupTimer = randRange(12.5, 17.5);
+    var bonuses = this.getMetaBonuses();
+    this.powerupTimer = randRange(12.5, 17.5) * (bonuses.powerupFreqMult || 1);
   };
 
   GameEngine.prototype.updatePowerups = function (dt, speed) {
@@ -1040,7 +1162,8 @@
           this.showSpeech('Mňam!', 1.0);
           this.spawnSparkles(pw.x + 18, pw.y + 15, 12, '#7af7ff');
         } else {
-          this.magnetTimer = 6.5;
+          var bonuses = this.getMetaBonuses();
+          this.magnetTimer = bonuses.magnetDuration || 6.5;
           this.hasShield = true;
           this.addFloatingText(pw.x, pw.y - 10, 'MAGNET + ŠTÍT!', '#ff99cc', 1.25);
           this.showSpeech('Klubíčko!', 1.0);
@@ -1104,10 +1227,13 @@
         continue;
       }
       if (this.rectsOverlap(catBox, bf)) {
-        this.score += 100;
+        var bfPoints = this.feverTimer > 0 ? 200 : 100;
+        this.score += bfPoints;
         this.checkBestScore();
+        this.addFeverCharge(25);
+        this.recordMetaEvent('butterfly', 1);
         this.spawnSparkles(bf.x + 17, bf.y + 12, 16, '#ffd95a');
-        this.addFloatingText(bf.x, bf.y - 10, '+100 MOTÝLEK!', '#ffd95a', 1.3);
+        this.addFloatingText(bf.x, bf.y - 10, '+' + bfPoints + ' MOTÝLEK!', '#ffd95a', 1.3);
         this.showSpeech('Do nebes!', 1.1);
         if (this.audio && typeof this.audio.playButterfly === 'function') {
           this.audio.playButterfly();
@@ -1198,19 +1324,53 @@
         continue;
       }
 
-      if (this.cat.invulnTimer <= 0) {
-        var ox = o.w * this.HITBOX_INSET;
-        var oy = o.h * this.HITBOX_INSET;
-        var obsBox = {
-          x: o.x + ox,
-          y: o.y + oy,
-          w: o.w - ox * 2,
-          h: o.h - oy * 2
-        };
+      var ox = o.w * this.HITBOX_INSET;
+      var oy = o.h * this.HITBOX_INSET;
+      var obsBox = {
+        x: o.x + ox,
+        y: o.y + oy,
+        w: o.w - ox * 2,
+        h: o.h - oy * 2
+      };
 
-        if (this.rectsOverlap(catBox, obsBox)) {
+      if (this.rectsOverlap(catBox, obsBox)) {
+        if (this.feverTimer > 0) {
+          // Mňau Rush smashes obstacles away for bonus points!
+          this.score += 25;
+          this.checkBestScore();
+          this.shakeTimer = 0.10;
+          this.shakeMagnitude = 3;
+          this.spawnSparkles(o.x + o.w * 0.5, o.y + o.h * 0.5, 16, '#ffd95a');
+          this.addFloatingText(o.x + o.w * 0.5, o.y - 8, '+25 RUSH!', '#ffd95a', 0.95);
+          if (this.audio) {
+            if (typeof this.audio.playNearMiss === 'function') {
+              this.audio.playNearMiss();
+            } else {
+              this.audio.playMouse();
+            }
+          }
+          this.obstacles.splice(i, 1);
+          continue;
+        }
+        if (this.cat.invulnTimer <= 0) {
           this.handlePlayerHit();
           if (this.state === 'gameover') return;
+        }
+      } else if (!o.nearMissed && !this.cat.onGround && this.feverTimer <= 0 && this.cat.invulnTimer <= 0) {
+        // Těsný skok! (Near-Miss Bonus when airborne cat skims within ~55px above obstacle)
+        var catCx = this.cat.x + this.cat.w * 0.5;
+        var catBottom = this.cat.y + this.cat.h;
+        if (catCx >= o.x - 4 && catCx <= o.x + o.w + 8 && catBottom <= o.y + 8 && catBottom >= o.y - 55) {
+          o.nearMissed = true;
+          this.score += 15;
+          this.checkBestScore();
+          this.addFeverCharge(12);
+          this.spawnSparkles(this.cat.x + this.cat.w * 0.5, catBottom, 9, '#7af7ff');
+          this.addFloatingText(this.cat.x + this.cat.w * 0.5, this.cat.y - 10, '+15 TĚSNĚ!', '#7af7ff', 0.95);
+          if (this.audio && typeof this.audio.playNearMiss === 'function') {
+            this.audio.playNearMiss();
+          }
+          this.recordMetaEvent('nearmiss', 1);
         }
       }
     }
@@ -1242,6 +1402,26 @@
     if (this.lives <= 0) {
       this.state = 'gameover';
       this.checkBestScore();
+      if (this.meta && typeof this.meta.finishRun === 'function') {
+        var finishRes = this.meta.finishRun({
+          score: Math.floor(this.score),
+          totalMice: this.totalMiceCollected,
+          level: this.level,
+          maxCombo: this.maxComboThisRun
+        });
+        var extra = (finishRes && finishRes.newlyCompleted) ? finishRes.newlyCompleted : [];
+        if (extra.length > 0) {
+          for (var eIdx = 0; eIdx < extra.length; eIdx++) {
+            this.runCompletedItems.push(extra[eIdx]);
+          }
+        }
+        this.lastRunReward = {
+          earnedCoins: finishRes ? finishRes.earnedCoins : 5,
+          totalCoins: finishRes ? finishRes.totalCoins : 0,
+          completedItems: this.runCompletedItems.slice(),
+          nextGoalNudge: finishRes ? finishRes.nextGoalNudge : ''
+        };
+      }
       if (this.audio) {
         if (typeof this.audio.stopMusic === 'function') {
           this.audio.stopMusic();
@@ -1288,10 +1468,12 @@
 
       // Mouse Magnet pull when Yarn Ball is active!
       if (this.magnetTimer > 0) {
+        var mBonuses = this.getMetaBonuses();
+        var magRadius = mBonuses.magnetRadius || 220;
         var dx = catCx - (m.x + m.w * 0.5);
         var dy = catCy - (m.y + m.h * 0.5);
         var dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist < 220 && dist > 1) {
+        if (dist < magRadius && dist > 1) {
           var pull = 440 * dt;
           m.x += (dx / dist) * pull;
           m.y += (dy / dist) * pull;
@@ -1319,12 +1501,17 @@
   };
 
   GameEngine.prototype.collectMouse = function (mouse) {
+    var bonuses = this.getMetaBonuses();
     this.combo += 1;
-    this.comboTimer = 2.8;
+    if (this.combo > this.maxComboThisRun) {
+      this.maxComboThisRun = this.combo;
+    }
+    this.comboTimer = bonuses.comboWindow || 2.8;
     var mult = this.getComboMultiplier();
+    var feverMult = this.feverTimer > 0 ? 2 : 1;
 
     var basePoints = mouse.isGolden ? 50 : 10;
-    var points = basePoints * mult;
+    var points = basePoints * mult * feverMult;
     var miceValue = mouse.isGolden ? 2 : 1;
 
     this.score += points;
@@ -1334,7 +1521,18 @@
     saveStorage(LIFETIME_MICE_KEY, this.lifetimeMice);
     this.checkBestScore();
 
-    var multTag = mult > 1 ? (' ×' + mult) : '';
+    // Charge Mňau Rush & record Meta events
+    this.addFeverCharge(mouse.isGolden ? 18 : 9);
+    this.recordMetaEvent('mice', miceValue);
+    if (mouse.isGolden) {
+      this.recordMetaEvent('golden', 1);
+    }
+    if (this.combo >= 3) {
+      this.recordMetaEvent('combo', this.combo);
+    }
+
+    var totalMult = mult * feverMult;
+    var multTag = totalMult > 1 ? (' ×' + totalMult) : '';
     if (this.combo === 3 || this.combo === 6 || this.combo === 10) {
       this.showSpeech('Mňau ×' + mult + '!', 0.95);
     }
@@ -1629,14 +1827,23 @@
         );
       }
 
-      // 5b. Active Yarn Shield / Magnet aura around Cat
-      if ((this.hasShield || this.magnetTimer > 0) && this.state === 'playing') {
+      // 5b. Active Mňau Rush / Yarn Shield / Magnet aura around Cat
+      if ((this.feverTimer > 0 || this.hasShield || this.magnetTimer > 0) && this.state === 'playing') {
         ctx.save();
-        ctx.strokeStyle = this.hasShield ? 'rgba(255, 130, 200, 0.78)' : 'rgba(102, 247, 255, 0.65)';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(this.cat.x + this.cat.w * 0.5, this.cat.y + this.cat.h * 0.5, 34 + Math.sin(this.time * 7) * 2, 0, Math.PI * 2);
-        ctx.stroke();
+        if (this.feverTimer > 0) {
+          var hue = Math.floor((this.time * 260) % 360);
+          ctx.strokeStyle = 'hsl(' + hue + ', 95%, 65%)';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(this.cat.x + this.cat.w * 0.5, this.cat.y + this.cat.h * 0.5, 36 + Math.sin(this.time * 12) * 3, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          ctx.strokeStyle = this.hasShield ? 'rgba(255, 130, 200, 0.78)' : 'rgba(102, 247, 255, 0.65)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(this.cat.x + this.cat.w * 0.5, this.cat.y + this.cat.h * 0.5, 34 + Math.sin(this.time * 7) * 2, 0, Math.PI * 2);
+          ctx.stroke();
+        }
         ctx.restore();
       }
 
@@ -1767,6 +1974,11 @@
       comboMult: this.getComboMultiplier(),
       magnetTimer: this.magnetTimer,
       hasShield: this.hasShield,
+      feverCharge: Math.round(this.feverCharge),
+      feverActive: this.feverTimer > 0,
+      feverTimer: this.feverTimer,
+      pawCoins: (this.meta && typeof this.meta.getState === 'function') ? this.meta.getState().pawCoins : 0,
+      lastRunReward: this.lastRunReward,
       tomcatActive: this.tomcat.active,
       catSkin: this.catSkin,
       catAccessory: this.catAccessory,

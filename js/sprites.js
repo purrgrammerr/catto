@@ -66,6 +66,26 @@
       'K': '#101422', 'O': '#46516e', 'L': '#6f7ea3', 'D': '#2b3347',
       'C': '#f2f6ff', 'S': '#cfd9ed', 'P': '#ff8ea8', 'E': '#10121a',
       'G': '#66e0ff', 'W': '#ffffff', 'R': '#ff4b5c'
+    },
+    siamese: {
+      'K': '#3b2316', 'O': '#f2e6d0', 'L': '#fff6e6', 'D': '#593825',
+      'C': '#6b452e', 'S': '#3b2316', 'P': '#d98c8c', 'E': '#101828',
+      'G': '#4dc3ff', 'W': '#ffffff', 'R': '#ff4b5c'
+    },
+    sakura: {
+      'K': '#591c3b', 'O': '#ffd1e3', 'L': '#ff9ec4', 'D': '#e8649b',
+      'C': '#fff5f9', 'S': '#f5bfd4', 'P': '#ff77aa', 'E': '#1f101a',
+      'G': '#5ce1a6', 'W': '#ffffff', 'R': '#ff4b5c'
+    },
+    cosmic: {
+      'K': '#14082b', 'O': '#46247a', 'L': '#7c4dff', 'D': '#2c1354',
+      'C': '#66f7ff', 'S': '#3bb8d9', 'P': '#ff77e9', 'E': '#0d061c',
+      'G': '#ffe047', 'W': '#ffffff', 'R': '#ff4b5c'
+    },
+    golden: {
+      'K': '#593300', 'O': '#ffd22b', 'L': '#fff3a1', 'D': '#d68900',
+      'C': '#fff9d6', 'S': '#f0c44d', 'P': '#ff8eb3', 'E': '#1c1000',
+      'G': '#4be36d', 'W': '#ffffff', 'R': '#ff4b5c'
     }
   };
 
@@ -236,10 +256,11 @@
     ]
   };
 
-  function drawCatAccessory(ctx, x, y, w, h, accessory) {
+  function drawCatAccessory(ctx, x, y, w, h, accessory, animTime) {
     if (!accessory || accessory === 'none') return;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
+    var t = animTime || 0;
     var px = Math.max(2, Math.round(w / 20));
     var hx = Math.round(x + w * 0.56);
     var hy = Math.round(y - px * 0.5);
@@ -277,6 +298,74 @@
       ctx.fillRect(hx - px * 3 + 1, hatY + px * 2, px * 7 - 2, px);
       ctx.fillStyle = '#5ce1a6';
       ctx.fillRect(hx - px * 2 + 1, hatY + px + 1, px * 5 - 2, Math.max(2, Math.round(px * 0.6)));
+    } else if (accessory === 'glasses') {
+      // Cool retro dark pixel sunglasses with cyan/white shine across the cat's eyes
+      var gx = Math.round(x + w * 0.45);
+      var gy = Math.round(y + h * 0.25);
+      // Frame & temple bar
+      ctx.fillStyle = '#0e101c';
+      ctx.fillRect(gx - px, gy, px * 9, px);
+      // Left & right lenses
+      ctx.fillRect(gx, gy, px * 3, px * 2 + Math.round(px * 0.4));
+      ctx.fillRect(gx + px * 4, gy, px * 3, px * 2 + Math.round(px * 0.4));
+      // Inner dark-tinted lens glass
+      ctx.fillStyle = '#1e2742';
+      ctx.fillRect(gx + 1, gy + 1, px * 3 - 2, px * 2 - 1);
+      ctx.fillRect(gx + px * 4 + 1, gy + 1, px * 3 - 2, px * 2 - 1);
+      // Crisp cyan & white diagonal pixel shine
+      ctx.fillStyle = '#66f7ff';
+      ctx.fillRect(gx + 1, gy + 1, px, px);
+      ctx.fillRect(gx + px * 4 + 1, gy + 1, px, px);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(gx + px, gy + px, Math.max(1, px - 1), Math.max(1, px - 1));
+      ctx.fillRect(gx + px * 5, gy + px, Math.max(1, px - 1), Math.max(1, px - 1));
+    } else if (accessory === 'scarf') {
+      // Cozy striped red-and-cream pixel scarf around the neck with a fluttering tail
+      var sx = Math.round(x + w * 0.40);
+      var sy = Math.round(y + h * 0.44);
+      var flutter = Math.round(Math.sin(t * 10) * (px * 0.6));
+      // Fluttering scarf tail behind the neck
+      ctx.fillStyle = '#5c0e1c';
+      ctx.fillRect(sx - px * 3, sy + flutter, px * 3, px * 2);
+      ctx.fillStyle = '#e8384f';
+      ctx.fillRect(sx - px * 3 + 1, sy + flutter + 1, px * 3 - 1, px * 2 - 2);
+      ctx.fillStyle = '#fff3d8';
+      ctx.fillRect(sx - px * 2, sy + flutter + 1, px, px * 2 - 2);
+      // Neck wrap
+      ctx.fillStyle = '#5c0e1c';
+      ctx.fillRect(sx, sy - 1, px * 6, px * 2 + 1);
+      ctx.fillStyle = '#e8384f';
+      ctx.fillRect(sx + 1, sy, px * 6 - 2, px * 2 - 1);
+      // Cozy cream stripes
+      ctx.fillStyle = '#fff3d8';
+      ctx.fillRect(sx + px, sy, px, px * 2 - 1);
+      ctx.fillRect(sx + px * 3, sy, px, px * 2 - 1);
+      ctx.fillRect(sx + px * 5 - 1, sy, Math.max(1, px - 1), px * 2 - 1);
+    } else if (accessory === 'star') {
+      // Glowing floating golden pixel star hovering gently above the cat's head
+      var bob = Math.round(Math.sin(t * 5) * px);
+      var stX = Math.round(hx);
+      var stY = Math.round(y - px * 3.4) + bob;
+      // Soft golden glow aura
+      var glowAlpha = 0.25 + 0.14 * Math.sin(t * 7);
+      ctx.fillStyle = 'rgba(255, 224, 71, ' + glowAlpha.toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.arc(stX + px * 0.5, stY + px * 0.5, px * 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      // Star dark outline
+      ctx.fillStyle = '#593300';
+      ctx.fillRect(stX, stY - px * 2, px, px * 5);
+      ctx.fillRect(stX - px * 2, stY, px * 5, px);
+      ctx.fillRect(stX - px, stY - px, px * 3, px * 3);
+      // Bright gold star body
+      ctx.fillStyle = '#ffd22b';
+      ctx.fillRect(stX, stY - px * 2 + 1, px, px * 5 - 2);
+      ctx.fillRect(stX - px * 2 + 1, stY, px * 5 - 2, px);
+      ctx.fillStyle = '#fff6a8';
+      ctx.fillRect(stX - px + 1, stY - px + 1, px * 3 - 2, px * 3 - 2);
+      // Sparkling white center
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(stX, stY, px, px);
     }
     ctx.restore();
   }
@@ -313,7 +402,7 @@
     }
 
     if (accessory && accessory !== 'none') {
-      drawCatAccessory(ctx, x, y, w, h, accessory);
+      drawCatAccessory(ctx, x, y, w, h, accessory, t);
     }
   }
 
