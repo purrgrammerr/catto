@@ -451,21 +451,23 @@
     ctx.restore();
   }
 
-  function drawWavingFlag(ctx, x, y, w, h, code, time) {
+  function drawWavingFlag(ctx, x, y, w, h, code, time, customPoleH) {
     if (!code || code === 'SPACE') return;
     var t = time || 0;
     var flagCanvas = buildFlagCanvas(code);
     var poleX = Math.floor(x);
     var poleTop = Math.floor(y);
-    var poleH = Math.floor(h * 2.55);
+    var poleH = customPoleH ? Math.floor(customPoleH) : Math.floor(h * 3.06);
 
     ctx.save();
     ctx.imageSmoothingEnabled = false;
 
+    // Grounded flagpole with metallic shine, gold finial knob, and solid stone plinth base
     pxRect(ctx, poleX - 2, poleTop, 4, poleH, '#576078');
     pxRect(ctx, poleX - 1, poleTop, 2, poleH, '#cfd8eb');
     pxRect(ctx, poleX - 3, poleTop - 4, 6, 5, '#ffd22b');
-    pxRect(ctx, poleX - 5, poleTop + poleH - 6, 10, 6, '#39415e');
+    pxRect(ctx, poleX - 7, poleTop + poleH - 8, 14, 8, '#3d465e');
+    pxRect(ctx, poleX - 5, poleTop + poleH - 10, 10, 3, '#6b7896');
 
     var cols = 16;
     var srcColW = flagCanvas.width / cols;
@@ -497,10 +499,12 @@
     var period = 460;
     var start = Math.floor((scrollX * 0.28) / period) - 1;
     var count = Math.ceil(w / period) + 3;
+    var poleH = 98;
     for (var i = start; i < start + count; i++) {
       var fx = Math.floor(i * period - scrollX * 0.28) + 210;
       if (fx < -70 || fx > w + 30) continue;
-      drawWavingFlag(ctx, fx, groundY - 86, 48, 32, code, time + i * 0.9);
+      // Grounded solidly on groundY (pole runs from groundY - 98 down to groundY!)
+      drawWavingFlag(ctx, fx, groundY - poleH, 48, 32, code, time + i * 0.9, poleH);
     }
   }
 
@@ -781,14 +785,12 @@
           pxRect(ctx, x + 10 + pp * 16, groundY - 56, 12, 14, pCols[pp % pCols.length]);
         }
       } else if (code === 'BR') {
-        // Christ the Redeemer on distant peak + colorful toucan
-        pxRect(ctx, x + 36, groundY - 118, 10, 44, '#e6eef5');
-        pxRect(ctx, x + 14, groundY - 108, 54, 8, '#ffffff');
-        pxRect(ctx, x + 30, groundY - 74, 22, 16, '#8c99a8');
-        // Toucan on branch
-        pxRect(ctx, x + 114, groundY - 26, 12, 14, '#1a1d2b');
-        pxRect(ctx, x + 124, groundY - 24, 12, 6, '#ff8c24');
-        pxRect(ctx, x + 116, groundY - 22, 6, 6, '#ffd93d');
+        // Colorful tropical toucan perched on a grounded branch (Christ the Redeemer is anchored on Corcovado peak in drawLandmark!)
+        pxRect(ctx, x + 46, groundY - 30, 6, 30, '#5c3c24');
+        pxRect(ctx, x + 36, groundY - 26, 26, 5, '#6e472b');
+        pxRect(ctx, x + 40, groundY - 40, 12, 14, '#1a1d2b');
+        pxRect(ctx, x + 50, groundY - 38, 12, 6, '#ff8c24');
+        pxRect(ctx, x + 42, groundY - 36, 6, 6, '#ffd93d');
       } else if (code === 'PE') {
         // Cute pixel llama on ridge!
         pxRect(ctx, x + 20, groundY - 12, 4, 12, '#e6d5b8');
@@ -831,12 +833,17 @@
         pxRect(ctx, x + 6, groundY - 40, 34, 10, '#f0ad4e');
         pxRect(ctx, x + 14, groundY - 22, 18, 22, '#4a2016');
       } else if (code === 'AU') {
-        // Pixel kangaroo!
-        pxRect(ctx, x + 10, groundY - 10, 14, 4, '#b86b35'); // tail
-        pxRect(ctx, x + 22, groundY - 26, 14, 20, '#d98443');
-        pxRect(ctx, x + 32, groundY - 36, 8, 12, '#d98443');
-        pxRect(ctx, x + 34, groundY - 42, 3, 6, '#d98443');
-        pxRect(ctx, x + 24, groundY - 6, 12, 6, '#9e5624');
+        // Unmistakable Pixel Kangaroo (pointed ears, small front paws, muscular hind legs, long thick balancing tail!)
+        pxRect(ctx, x + 4, groundY - 8, 22, 5, '#b86b35');   // thick balancing tail
+        pxRect(ctx, x + 20, groundY - 14, 10, 8, '#c9783c'); // hindquarters
+        pxRect(ctx, x + 24, groundY - 30, 14, 18, '#d98443'); // upright torso
+        pxRect(ctx, x + 28, groundY - 24, 8, 10, '#f2c89b'); // cream belly pouch
+        pxRect(ctx, x + 36, groundY - 26, 6, 4, '#c9783c');  // small tucked front paws
+        pxRect(ctx, x + 32, groundY - 40, 10, 12, '#d98443'); // head & snout
+        pxRect(ctx, x + 40, groundY - 38, 6, 5, '#c9783c');  // snout
+        pxRect(ctx, x + 34, groundY - 48, 3, 8, '#d98443');  // left pointed ear
+        pxRect(ctx, x + 38, groundY - 47, 3, 7, '#b86b35');  // right pointed ear
+        pxRect(ctx, x + 22, groundY - 6, 16, 6, '#8f4d20');  // big kangaroo hind feet
       } else if (code === 'NZ') {
         // Round green Hobbiton hillside door!
         pxRect(ctx, x, groundY - 36, 62, 36, '#3ca34b');
@@ -845,35 +852,100 @@
         pxRect(ctx, x + 23, groundY - 25, 16, 16, '#e6a825');
         pxRect(ctx, x + 29, groundY - 18, 4, 4, '#59331d');
       } else if (code === 'PL') {
-        // Stork nest on chimney
-        pxRect(ctx, x + 20, groundY - 44, 16, 44, '#b3593d');
-        pxRect(ctx, x + 14, groundY - 50, 28, 8, '#6e4726');
-        pxRect(ctx, x + 24, groundY - 62, 6, 12, '#ffffff');
-        pxRect(ctx, x + 30, groundY - 60, 6, 3, '#ff4757');
+        // Unmistakable Pixel Stork (čáp!) on brown twig nest atop a wooden post!
+        pxRect(ctx, x + 22, groundY - 44, 8, 44, '#6e4726');  // wooden post
+        pxRect(ctx, x + 10, groundY - 52, 32, 10, '#59331d'); // brown twig nest
+        pxRect(ctx, x + 14, groundY - 54, 24, 4, '#8c552b');
+        // Long red stork legs
+        pxRect(ctx, x + 21, groundY - 66, 2, 14, '#e63946');
+        pxRect(ctx, x + 27, groundY - 66, 2, 14, '#e63946');
+        // White stork body + black wingtips
+        pxRect(ctx, x + 16, groundY - 76, 20, 10, '#ffffff');
+        pxRect(ctx, x + 14, groundY - 72, 8, 6, '#1a1d2b');   // black wingtips
+        // Slender white neck & head + long red beak
+        pxRect(ctx, x + 31, groundY - 86, 5, 12, '#ffffff');
+        pxRect(ctx, x + 32, groundY - 88, 6, 5, '#ffffff');
+        pxRect(ctx, x + 38, groundY - 86, 10, 3, '#ff3b30');  // long red beak
       } else if (code === 'PT') {
-        // Iconic YELLOW LISBON TRAM!
-        pxRect(ctx, x, groundY - 34, 58, 28, '#ffd21f');
-        pxRect(ctx, x + 4, groundY - 30, 50, 12, '#ffffff');
-        pxRect(ctx, x + 8, groundY - 28, 12, 8, '#8cd8ff');
-        pxRect(ctx, x + 24, groundY - 28, 12, 8, '#8cd8ff');
-        pxRect(ctx, x + 40, groundY - 28, 10, 8, '#8cd8ff');
-        pxRect(ctx, x + 24, groundY - 42, 10, 8, '#576078');
+        // Iconic YELLOW LISBON TRAM #28 firmly on land cobblestone street rails!
+        pxRect(ctx, x - 6, groundY - 3, 74, 3, '#4f5a70');    // steel tram rails on land
+        pxRect(ctx, x, groundY - 34, 62, 28, '#ffd21f');      // yellow tram body
+        pxRect(ctx, x + 2, groundY - 30, 58, 12, '#ffffff');  // white upper band
+        pxRect(ctx, x + 6, groundY - 28, 12, 9, '#8cd8ff');   // windows
+        pxRect(ctx, x + 22, groundY - 28, 14, 9, '#8cd8ff');
+        pxRect(ctx, x + 40, groundY - 28, 12, 9, '#8cd8ff');
+        pxRect(ctx, x + 56, groundY - 14, 5, 5, '#fff5b8');   // glowing front headlight
+        pxRect(ctx, x + 10, groundY - 6, 10, 6, '#1f2433');   // bogie wheels
+        pxRect(ctx, x + 42, groundY - 6, 10, 6, '#1f2433');
+        pxRect(ctx, x + 22, groundY - 44, 18, 3, '#3b4254');  // overhead pantograph
+        pxRect(ctx, x + 29, groundY - 42, 4, 8, '#3b4254');
       } else if (code === 'IE') {
-        // Bright pixel rainbow & pot of gold!
+        // Smooth curved Rainbow arching into gleaming Pot of Gold + Pixel Leprechaun (skřítek) + 4-leaf clovers!
         var rCols = ['#ff3b30', '#ff9500', '#ffd93d', '#34c759', '#38b6ff', '#af52de'];
+        ctx.save();
         for (var rb = 0; rb < rCols.length; rb++) {
-          pxRect(ctx, x + 20 + rb * 4, groundY - 72 + rb * 4, 64 - rb * 8, 5, rCols[rb]);
+          ctx.strokeStyle = rCols[rb];
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(x + 76, groundY - 6, 62 - rb * 4, Math.PI, 0);
+          ctx.stroke();
         }
-        pxRect(ctx, x + 14, groundY - 16, 20, 16, '#1a1d2b');
-        pxRect(ctx, x + 16, groundY - 20, 16, 6, '#ffd22b');
+        ctx.restore();
+        // Gleaming Pot of Gold at rainbow's end
+        pxRect(ctx, x + 6, groundY - 18, 22, 18, '#1a1d2b');
+        pxRect(ctx, x + 4, groundY - 20, 26, 4, '#2b3247');
+        pxRect(ctx, x + 8, groundY - 24, 18, 6, '#ffd22b');
+        pxRect(ctx, x + 11, groundY - 26, 10, 4, '#fff59d');
+        // Cute Pixel Leprechaun (skřítek) standing right beside the pot!
+        pxRect(ctx, x + 36, groundY - 18, 12, 12, '#169b62'); // green coat
+        pxRect(ctx, x + 38, groundY - 6, 4, 6, '#1a1d2b');    // shoes
+        pxRect(ctx, x + 43, groundY - 6, 4, 6, '#1a1d2b');
+        pxRect(ctx, x + 37, groundY - 26, 10, 8, '#ffdbac');  // face
+        pxRect(ctx, x + 37, groundY - 22, 10, 5, '#ff6b1a');  // bright orange beard
+        pxRect(ctx, x + 34, groundY - 29, 16, 3, '#117a4d');  // tall green hat brim
+        pxRect(ctx, x + 36, groundY - 38, 12, 9, '#169b62');  // tall green top hat
+        pxRect(ctx, x + 36, groundY - 32, 12, 3, '#1a1d2b');  // hat band
+        pxRect(ctx, x + 40, groundY - 32, 4, 3, '#ffd22b');   // gold buckle!
+        // Four-leaf clovers (čtyřlístky) on emerald hills
+        for (var cl = 0; cl < 3; cl++) {
+          var clx = x + 70 + cl * 22;
+          pxRect(ctx, clx + 2, groundY - 8, 2, 8, '#169b62');
+          pxRect(ctx, clx, groundY - 12, 3, 3, '#2ec46b');
+          pxRect(ctx, clx + 3, groundY - 12, 3, 3, '#2ec46b');
+          pxRect(ctx, clx, groundY - 9, 3, 3, '#34c759');
+          pxRect(ctx, clx + 3, groundY - 9, 3, 3, '#34c759');
+        }
       } else if (code === 'BE') {
-        // Silver Atomium monument!
-        pxRect(ctx, x + 28, groundY - 58, 4, 58, '#9aa4b8');
-        pxRect(ctx, x + 10, groundY - 42, 40, 4, '#9aa4b8');
-        pxRect(ctx, x + 24, groundY - 64, 12, 12, '#dfe6f2');
-        pxRect(ctx, x + 6, groundY - 46, 12, 12, '#dfe6f2');
-        pxRect(ctx, x + 42, groundY - 46, 12, 12, '#dfe6f2');
-        pxRect(ctx, x + 24, groundY - 46, 12, 12, '#ffffff');
+        // Unmistakable Brussels 9-Sphere Metallic ATOMIUM on tilted cube lattice!
+        var ax = x + 42, ay = groundY - 56;
+        // Central vertical support tower + angled steel legs
+        pxRect(ctx, ax - 3, ay - 36, 6, 92, '#7b879e');
+        pxRect(ctx, ax - 18, groundY - 26, 4, 26, '#5a667d');
+        pxRect(ctx, ax + 14, groundY - 26, 4, 26, '#5a667d');
+        // Diagonal & horizontal connecting steel tubes
+        ctx.save();
+        ctx.strokeStyle = '#9aa8bf';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay - 36); ctx.lineTo(ax - 28, ay - 12); ctx.lineTo(ax - 28, ay + 16); ctx.lineTo(ax, ay + 34);
+        ctx.lineTo(ax + 28, ay + 16); ctx.lineTo(ax + 28, ay - 12); ctx.lineTo(ax, ay - 36);
+        ctx.moveTo(ax - 28, ay - 12); ctx.lineTo(ax + 28, ay + 16);
+        ctx.moveTo(ax + 28, ay - 12); ctx.lineTo(ax - 28, ay + 16);
+        ctx.stroke();
+        ctx.restore();
+        // 9 shiny silver metallic spheres with bright specular highlights
+        var spheres = [
+          [ax, ay - 36], [ax, ay], [ax, ay + 34],
+          [ax - 28, ay - 12], [ax + 28, ay - 12],
+          [ax - 28, ay + 16], [ax + 28, ay + 16],
+          [ax - 14, ay - 4], [ax + 14, ay + 6]
+        ];
+        for (var sp = 0; sp < spheres.length; sp++) {
+          var sx4 = spheres[sp][0], sy4 = spheres[sp][1];
+          pxRect(ctx, sx4 - 7, sy4 - 7, 14, 14, '#475266');
+          pxRect(ctx, sx4 - 6, sy4 - 6, 12, 12, '#cfd8eb');
+          pxRect(ctx, sx4 - 4, sy4 - 4, 5, 5, '#ffffff');
+        }
       } else if (code === 'KE') {
         // Pixel giraffe & savanna elephant!
         pxRect(ctx, x + 20, groundY - 26, 16, 14, '#f5b027');
@@ -1345,26 +1417,89 @@
       }
       drawPixelHills(ctx, w, groundY - 18, scrollX, 0.28, 16, 130, 8, '#d98829', '#f5b84c');
     } else if (landmark === 'dubrovnik' || landmark === 'lisbon') {
-      pxRect(ctx, 0, groundY - 44, w, 44, '#1b6ca8');
-      pxRect(ctx, 0, groundY - 44, w, 4, '#56b4e8');
-      period = 240; start = Math.floor((scrollX * 0.24) / period) - 1;
-      for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
-        x = Math.floor(i * period - scrollX * 0.24);
-        pxRect(ctx, x, groundY - 66, 78, 66, landmark === 'dubrovnik' ? '#ebe4d8' : '#f5d89a');
-        pxRect(ctx, x - 4, groundY - 78, 86, 14, '#c94c30');
-        pxRect(ctx, x + 14, groundY - 46, 12, 16, '#59331d');
-        pxRect(ctx, x + 48, groundY - 46, 12, 16, '#59331d');
+      if (landmark === 'lisbon') {
+        // Atlantic ocean in FAR background + solid Lisbon cobblestone hillside terrace ON LAND!
+        pxRect(ctx, 0, groundY - 64, w, 30, '#1e78bd');
+        pxRect(ctx, 0, groundY - 64, w, 4, '#66c2ff');
+        pxRect(ctx, 0, groundY - 34, w, 34, '#c7b8a3'); // solid land terrace
+        pxRect(ctx, 0, groundY - 34, w, 4, '#e6dac5');
+        period = 260; start = Math.floor((scrollX * 0.24) / period) - 1;
+        for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
+          x = Math.floor(i * period - scrollX * 0.24);
+          pxRect(ctx, x, groundY - 94, 72, 60, '#f5d89a');
+          pxRect(ctx, x - 4, groundY - 106, 80, 14, '#c94c30');
+          pxRect(ctx, x + 12, groundY - 78, 12, 16, '#2e86de'); // blue azulejo tiles
+          pxRect(ctx, x + 44, groundY - 78, 12, 16, '#2e86de');
+        }
+      } else {
+        pxRect(ctx, 0, groundY - 44, w, 44, '#1b6ca8');
+        pxRect(ctx, 0, groundY - 44, w, 4, '#56b4e8');
+        period = 240; start = Math.floor((scrollX * 0.24) / period) - 1;
+        for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
+          x = Math.floor(i * period - scrollX * 0.24);
+          pxRect(ctx, x, groundY - 66, 78, 66, '#ebe4d8');
+          pxRect(ctx, x - 4, groundY - 78, 86, 14, '#c94c30');
+          pxRect(ctx, x + 14, groundY - 46, 12, 16, '#59331d');
+          pxRect(ctx, x + 48, groundY - 46, 12, 16, '#59331d');
+        }
       }
-    } else if (landmark === 'bavaria' || landmark === 'krakow' || landmark === 'transylvania' || landmark === 'ireland' || landmark === 'rila') {
+    } else if (landmark === 'bavaria') {
+      // TRUE BAVARIAN GERMANY: Lush dark-green pine mountain hills + detailed white Neuschwanstein fairy-tale castle!
+      drawMountainRange(ctx, w, groundY, scrollX, 0.12, 190, '#2e6b46', '#1c472e', false, false);
+      drawPixelHills(ctx, w, groundY - 26, scrollX, 0.20, 22, 150, 8, '#265c3a', '#3d8555');
+      period = 340; start = Math.floor((scrollX * 0.22) / period) - 1;
+      for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
+        x = Math.floor(i * period - scrollX * 0.22);
+        // Rocky Bavarian crag supporting the castle
+        pxRect(ctx, x - 8, groundY - 42, 108, 42, '#6f7785');
+        pxRect(ctx, x, groundY - 50, 92, 12, '#8c94a3');
+        // White Neuschwanstein fairy-tale castle walls & battlements
+        pxRect(ctx, x + 8, groundY - 102, 76, 56, '#f7f5f0');
+        pxRect(ctx, x + 8, groundY - 106, 76, 4, '#24478f');
+        // Tall dark-blue conical spire towers
+        pxRect(ctx, x, groundY - 144, 18, 98, '#ffffff');
+        pxRect(ctx, x + 2, groundY - 170, 14, 28, '#1d3c7a');
+        pxRect(ctx, x + 6, groundY - 184, 6, 16, '#2b55a8');
+        pxRect(ctx, x + 70, groundY - 134, 18, 88, '#ffffff');
+        pxRect(ctx, x + 72, groundY - 158, 14, 26, '#1d3c7a');
+        pxRect(ctx, x + 40, groundY - 126, 14, 26, '#ffffff');
+        pxRect(ctx, x + 42, groundY - 146, 10, 22, '#1d3c7a');
+        // Arched dark windows
+        for (var nw = 0; nw < 4; nw++) {
+          pxRect(ctx, x + 18 + nw * 16, groundY - 88, 6, 10, '#2b3247');
+        }
+      }
+    } else if (landmark === 'krakow') {
+      // Upgraded Polish Wawel Royal Castle (red-brick walls, green-copper renaissance domes, tall clocktower!)
+      drawPixelHills(ctx, w, groundY - 36, scrollX, 0.14, 20, 150, 8, '#55b559', '#7be874');
+      period = 320; start = Math.floor((scrollX * 0.22) / period) - 1;
+      for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
+        x = Math.floor(i * period - scrollX * 0.22);
+        pxRect(ctx, x + 6, groundY - 68, 86, 68, '#b84a39');  // red-brick Wawel walls
+        pxRect(ctx, x + 6, groundY - 74, 86, 6, '#d96b4e');
+        // Tall Wawel clocktower with green-copper dome
+        pxRect(ctx, x, groundY - 122, 22, 122, '#a33c2e');
+        pxRect(ctx, x + 3, groundY - 140, 16, 18, '#2d8a68'); // copper dome
+        pxRect(ctx, x + 8, groundY - 152, 6, 14, '#ffd23f');  // golden spire
+        pxRect(ctx, x + 6, groundY - 108, 10, 10, '#fff5cc'); // clock face
+        // Renaissance chapel dome
+        pxRect(ctx, x + 64, groundY - 96, 24, 28, '#2d8a68');
+        pxRect(ctx, x + 70, groundY - 106, 12, 12, '#3eb588');
+        // Battlements & windows
+        for (var pw = 0; pw < 4; pw++) {
+          pxRect(ctx, x + 28 + pw * 14, groundY - 52, 6, 12, '#2b2420');
+        }
+      }
+    } else if (landmark === 'transylvania' || landmark === 'ireland' || landmark === 'rila') {
       if (landmark === 'transylvania' || landmark === 'rila') {
         drawMountainRange(ctx, w, groundY, scrollX, 0.12, 175, '#3b4a66', '#242e42', true, false);
       } else {
-        drawPixelHills(ctx, w, groundY - 40, scrollX, 0.14, 24, 145, 8, landmark === 'bavaria' ? '#6e384b' : '#43a355', landmark === 'bavaria' ? '#995366' : '#6bd479');
+        drawPixelHills(ctx, w, groundY - 40, scrollX, 0.14, 24, 145, 8, '#3ca34b', '#66d474');
       }
       period = 300; start = Math.floor((scrollX * 0.22) / period) - 1;
       for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
         x = Math.floor(i * period - scrollX * 0.22);
-        var wallCol = landmark === 'transylvania' ? '#c9c2b8' : (landmark === 'ireland' ? '#8c949e' : (landmark === 'bavaria' ? '#f0ebe1' : '#c96b4b'));
+        var wallCol = landmark === 'transylvania' ? '#c9c2b8' : '#8c949e';
         var roofCol = landmark === 'transylvania' ? '#7a1c28' : '#284b8c';
         pxRect(ctx, x + 10, groundY - 72, 64, 72, wallCol);
         pxRect(ctx, x, groundY - 114, 18, 114, wallCol);
@@ -1398,10 +1533,48 @@
           }
         }
       }
-    } else if (landmark === 'copenhagen' || landmark === 'bruges') {
+    } else if (landmark === 'copenhagen') {
+      // DISTINCT DENMARK: Sparkling blue Nyhavn canal + colorful waterfront townhouses + docked sailboat masts + offshore wind turbines!
+      // Distant white offshore wind turbines
+      period = 280; start = Math.floor((scrollX * 0.10) / period) - 1;
+      for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
+        x = Math.floor(i * period - scrollX * 0.10);
+        pxRect(ctx, x + 18, groundY - 118, 4, 80, '#f0f4fa');
+        var wa = time * 1.8 + i;
+        for (var wb = 0; wb < 3; wb++) {
+          var ba = wa + wb * ((Math.PI * 2) / 3);
+          for (var wr = 4; wr <= 24; wr += 4) {
+            pxRect(ctx, x + 20 + Math.cos(ba) * wr - 1, groundY - 118 + Math.sin(ba) * wr - 1, 3, 3, '#ffffff');
+          }
+        }
+      }
+      // Colorful Nyhavn waterfront townhouses
+      period = 240; start = Math.floor((scrollX * 0.24) / period) - 1;
+      var nyCols = ['#f5b82e', '#e85d56', '#4da6e8', '#4ec992'];
+      for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
+        x = Math.floor(i * period - scrollX * 0.24);
+        for (var nh = 0; nh < 4; nh++) {
+          var nhx = x + nh * 34;
+          var nc = nyCols[posMod(i + nh, nyCols.length)];
+          pxRect(ctx, nhx, groundY - 82, 32, 60, nc);
+          pxRect(ctx, nhx + 4, groundY - 94, 24, 14, '#8c3b2b'); // peaked red roof
+          pxRect(ctx, nhx + 6, groundY - 72, 7, 10, '#ffffff');
+          pxRect(ctx, nhx + 19, groundY - 72, 7, 10, '#ffffff');
+          pxRect(ctx, nhx + 6, groundY - 54, 7, 10, '#ffe89c');
+          pxRect(ctx, nhx + 19, groundY - 54, 7, 10, '#ffe89c');
+        }
+        // Docked wooden sailboat masts along Nyhavn canal
+        pxRect(ctx, x + 152, groundY - 34, 34, 10, '#6e4020');
+        pxRect(ctx, x + 168, groundY - 76, 3, 44, '#8c552b');
+        pxRect(ctx, x + 171, groundY - 70, 14, 24, '#f5f7fa');
+      }
+      // Sparkling blue Nyhavn canal water band
+      pxRect(ctx, 0, groundY - 24, w, 24, '#1b7ec2');
+      pxRect(ctx, 0, groundY - 24, w, 3, '#7ae0ff');
+    } else if (landmark === 'bruges') {
       drawPixelHills(ctx, w, groundY - 20, scrollX, 0.22, 12, 140, 8, '#4eb849', '#77d96c');
       period = 240; start = Math.floor((scrollX * 0.26) / period) - 1;
-      var houseCols = ['#e86452', '#f2c14e', '#4fa8d9', '#f5e6cc'];
+      var houseCols = ['#c95b48', '#d9a441', '#8c6d53', '#e8d8c0'];
       for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
         x = Math.floor(i * period - scrollX * 0.26);
         for (var hIdx = 0; hIdx < 3; hIdx++) {
@@ -1465,18 +1638,106 @@
         }
         pxRect(ctx, x + 36, groundY - 94, 24, 14, '#8f7d64');
       }
-    } else if (landmark === 'rio' || landmark === 'bali' || landmark === 'palawan' || landmark === 'colombia' || landmark === 'halong') {
-      if (landmark === 'halong' || landmark === 'palawan') {
-        pxRect(ctx, 0, groundY - 36, w, 36, '#14858c');
+    } else if (landmark === 'rio') {
+      // BRAZIL RIO: Iconic Corcovado green mountain peak with Christ the Redeemer ANCHORED DIRECTLY ON ITS SUMMIT!
+      period = 360; start = Math.floor((scrollX * 0.16) / period) - 1;
+      for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
+        x = Math.floor(i * period - scrollX * 0.16);
+        // Corcovado steep emerald peak
+        for (var cr = 0; cr < 120; cr += 6) {
+          var cf = cr / 120;
+          var chw = Math.floor((1 - cf * 0.76) * 86);
+          pxRect(ctx, x - chw, groundY - 12 - cr, chw * 2, 6, cf > 0.75 ? '#42a86c' : '#247347');
+        }
+        // Christ the Redeemer seated SOLIDLY on the Corcovado summit (same parallax speed = NEVER floats!)
+        if (Math.abs(i) % 2 === 0) {
+          var topY = groundY - 132;
+          pxRect(ctx, x - 10, topY - 10, 20, 14, '#7d8a99');  // stone pedestal anchored into peak
+          pxRect(ctx, x - 6, topY - 46, 12, 36, '#f0f4fa');   // flowing white robe
+          pxRect(ctx, x - 4, topY - 54, 8, 8, '#ffffff');     // head
+          pxRect(ctx, x - 26, topY - 42, 52, 7, '#ffffff');   // wide outstretched arms!
+        }
       }
-      drawPixelHills(ctx, w, groundY - 42, scrollX, 0.14, landmark === 'halong' ? 56 : 42, landmark === 'halong' ? 85 : 125, 8, '#287d4f', '#42a86c');
+      drawPixelHills(ctx, w, groundY - 18, scrollX, 0.28, 16, 110, 8, '#1e633e', '#34945c');
+    } else if (landmark === 'halong') {
+      // DISTINCT VIETNAM: Misty emerald Ha Long Bay limestone karsts + brown-sailed wooden junk boat + Hoi An lanterns!
+      pxRect(ctx, 0, groundY - 48, w, 48, '#167570');
+      pxRect(ctx, 0, groundY - 48, w, 3, '#5ec2b7');
+      period = 220; start = Math.floor((scrollX * 0.16) / period) - 1;
+      for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
+        x = Math.floor(i * period - scrollX * 0.16);
+        var kh = 92 + Math.floor(hash(i * 17 + 3) * 48);
+        // Steep vertical limestone karst island
+        pxRect(ctx, x, groundY - 42 - kh, 48, kh, '#3d635c');
+        pxRect(ctx, x + 6, groundY - 48 - kh, 36, 12, '#2d7a4f'); // lush karst top
+        // Traditional brown-sailed wooden junk boat gliding on bay
+        if (Math.abs(i) % 2 === 0) {
+          var jx = x + 96;
+          pxRect(ctx, jx, groundY - 34, 42, 10, '#59331d');
+          pxRect(ctx, jx + 18, groundY - 68, 3, 36, '#3b2010');
+          pxRect(ctx, jx + 10, groundY - 64, 24, 24, '#b85c2b');
+          pxRect(ctx, jx + 10, groundY - 56, 24, 2, '#59331d'); // ribbed junk sail
+          pxRect(ctx, jx + 10, groundY - 48, 24, 2, '#59331d');
+        }
+      }
+      // Glowing warm Hoi An paper lanterns in foreground
+      period = 260; start = Math.floor((scrollX * 0.30) / period) - 1;
+      for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
+        x = Math.floor(i * period - scrollX * 0.30);
+        pxRect(ctx, x + 20, groundY - 54, 4, 54, '#472818');
+        pxRect(ctx, x + 14, groundY - 58, 16, 14, (Math.abs(i) % 2 === 0) ? '#ff4757' : '#ffd23f');
+        pxRect(ctx, x + 18, groundY - 55, 8, 8, '#fff5b8');
+      }
+    } else if (landmark === 'bali') {
+      // DISTINCT INDONESIA (BALI): Towering dark Mt. Agung volcano + stepped green rice terraces + Balinese split temple gate (Candi Bentar)!
+      var vx = Math.floor(w * 0.68 - posMod(scrollX * 0.04, w + 300) * 0.15);
+      for (var br = 0; br < 140; br += 6) {
+        var bf = br / 140;
+        var bhw = Math.floor((1 - bf * 0.86) * 155);
+        pxRect(ctx, vx - bhw, groundY - 26 - br, bhw * 2, 6, '#382a47');
+      }
+      // Stepped emerald Bali rice terraces climbing the hills
+      drawPixelHills(ctx, w, groundY - 56, scrollX, 0.16, 20, 150, 8, '#2d8a3e', '#7be866');
+      drawPixelHills(ctx, w, groundY - 38, scrollX, 0.22, 16, 130, 8, '#237332', '#66d959');
+      drawPixelHills(ctx, w, groundY - 20, scrollX, 0.28, 12, 110, 8, '#1b5c28', '#52c447');
+      // Ornate dark-stone Balinese Split Temple Gate (Candi Bentar)
+      period = 320; start = Math.floor((scrollX * 0.26) / period) - 1;
+      for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
+        x = Math.floor(i * period - scrollX * 0.26);
+        for (var tier = 0; tier < 5; tier++) {
+          var tw = 24 - tier * 4;
+          pxRect(ctx, x, groundY - 14 - tier * 14, tw, 12, '#4a4340');
+          pxRect(ctx, x + 56 - tw, groundY - 14 - tier * 14, tw, 12, '#4a4340');
+        }
+      }
+    } else if (landmark === 'palawan') {
+      // DISTINCT PHILIPPINES (PALAWAN): Crystal-turquoise lagoon + white sandy beach + leaning coconut palms + colorful outrigger bangka boat!
+      pxRect(ctx, 0, groundY - 56, w, 36, '#00c4cc'); // crystal turquoise lagoon
+      pxRect(ctx, 0, groundY - 56, w, 4, '#8cf7ff');
+      pxRect(ctx, 0, groundY - 20, w, 20, '#fff0c4'); // white sandy beach!
+      period = 240; start = Math.floor((scrollX * 0.24) / period) - 1;
+      for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
+        x = Math.floor(i * period - scrollX * 0.24);
+        // Colorful outrigger bangka boat on turquoise lagoon
+        pxRect(ctx, x + 16, groundY - 38, 46, 8, '#ff5c5c');
+        pxRect(ctx, x + 22, groundY - 44, 34, 6, '#ffd93d');
+        pxRect(ctx, x + 6, groundY - 34, 66, 2, '#d9b07a'); // bamboo outrigger
+        // Curving coconut palm leaning over white sandy beach
+        pxRect(ctx, x + 132, groundY - 26, 6, 26, '#7d4e2d');
+        pxRect(ctx, x + 126, groundY - 50, 6, 26, '#8c5a34');
+        pxRect(ctx, x + 120, groundY - 68, 6, 20, '#9e683e');
+        pxRect(ctx, x + 100, groundY - 76, 48, 8, '#2ec46b');
+        pxRect(ctx, x + 108, groundY - 82, 32, 8, '#4be36d');
+      }
+    } else if (landmark === 'colombia') {
+      drawPixelHills(ctx, w, groundY - 42, scrollX, 0.14, 38, 125, 8, '#287d4f', '#42a86c');
       drawPixelHills(ctx, w, groundY - 18, scrollX, 0.28, 18, 105, 8, '#1e633e', '#34945c');
       period = 180; start = Math.floor((scrollX * 0.32) / period) - 1;
       for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
         x = Math.floor(i * period - scrollX * 0.32);
-        pxRect(ctx, x + 14, groundY - 58, 6, 58, '#5c3c24');
-        pxRect(ctx, x - 4, groundY - 64, 42, 8, '#269447');
-        pxRect(ctx, x + 2, groundY - 70, 30, 8, '#42b862');
+        pxRect(ctx, x + 14, groundY - 66, 6, 66, '#5c3c24');
+        pxRect(ctx, x - 4, groundY - 72, 42, 8, '#269447');
+        pxRect(ctx, x + 2, groundY - 78, 30, 8, '#42b862');
       }
     } else if (landmark === 'china') {
       drawPixelHills(ctx, w, groundY - 42, scrollX, 0.14, 28, 160, 8, '#5e735c', '#7f997c');
@@ -1513,35 +1774,59 @@
       }
     } else if (landmark === 'turkey') {
       drawPixelHills(ctx, w, groundY - 26, scrollX, 0.18, 22, 130, 8, '#c98850', '#e6ad75');
+      // Row 1: Distant smaller pastel hot air balloons high in the sky
+      var pastelCols = ['#ff9ebb', '#8ce0ff', '#ffe885', '#c8a8ff', '#98f5c8'];
+      for (var bp = 0; bp < 5; bp++) {
+        var bpx = w - posMod(scrollX * 0.06 + time * 5 + bp * 210, w + 100) + 30;
+        var bpy = 24 + (bp % 2) * 26 + Math.floor(Math.sin(time * 1.1 + bp) * 4);
+        pxRect(ctx, bpx, bpy, 16, 16, pastelCols[bp]);
+        pxRect(ctx, bpx + 3, bpy - 3, 10, 3, pastelCols[bp]);
+        pxRect(ctx, bpx + 5, bpy + 18, 6, 4, '#8c5a34');
+      }
+      // Row 2: Closer vibrant large striped hot air balloons drifting over Cappadocia!
       var bCols = ['#ff4d6d', '#38b6ff', '#ffd166', '#9b5de5'];
       for (var b = 0; b < 4; b++) {
-        var bx = w - posMod(scrollX * 0.10 + time * 8 + b * 250, w + 120) + 40;
-        var by = 54 + (b % 2) * 34 + Math.floor(Math.sin(time * 1.4 + b) * 6);
-        pxRect(ctx, bx, by, 24, 24, bCols[b]);
-        pxRect(ctx, bx + 4, by - 4, 16, 4, bCols[b]);
-        pxRect(ctx, bx + 6, by + 24, 12, 4, '#fff3d8');
-        pxRect(ctx, bx + 9, by + 30, 6, 6, '#7d4e2d');
+        var bx = w - posMod(scrollX * 0.12 + time * 9 + b * 260, w + 120) + 40;
+        var by = 82 + (b % 2) * 38 + Math.floor(Math.sin(time * 1.4 + b) * 6);
+        pxRect(ctx, bx, by, 28, 28, bCols[b]);
+        pxRect(ctx, bx + 4, by - 4, 20, 4, bCols[b]);
+        pxRect(ctx, bx + 10, by, 8, 28, '#fff5cc'); // bright vertical stripe
+        pxRect(ctx, bx + 7, by + 28, 14, 4, '#fff3d8');
+        pxRect(ctx, bx + 10, by + 34, 8, 6, '#7d4e2d');
       }
-    } else if (landmark === 'australia' || landmark === 'capetown') {
+    } else if (landmark === 'australia') {
+      // UNIFIED AUSTRALIA: Continuous warm red Outback hills + sparkling Sydney Harbour + iconic Harbour Bridge + Sydney Opera House!
+      drawPixelHills(ctx, w, groundY - 46, scrollX, 0.12, 22, 160, 8, '#c95c38', '#e68455');
+      pxRect(ctx, 0, groundY - 34, w, 34, '#1b7ec2'); // continuous Sydney Harbour water!
+      pxRect(ctx, 0, groundY - 34, w, 3, '#7ae0ff');
+      period = 380; start = Math.floor((scrollX * 0.20) / period) - 1;
+      for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
+        x = Math.floor(i * period - scrollX * 0.20);
+        // Sydney Harbour Bridge steel arch
+        pxRect(ctx, x, groundY - 64, 18, 64, '#8c94a3');
+        pxRect(ctx, x + 116, groundY - 64, 18, 64, '#8c94a3');
+        pxRect(ctx, x + 14, groundY - 42, 106, 6, '#5a667d');
+        for (var hb = 0; hb < 12; hb++) {
+          var archH = Math.floor(Math.sin((hb / 11) * Math.PI) * 52);
+          pxRect(ctx, x + 18 + hb * 8, groundY - 44 - archH, 8, 4, '#6f7e94');
+          pxRect(ctx, x + 20 + hb * 8, groundY - 40 - archH, 2, archH, 'rgba(110,126,148,0.7)');
+        }
+        // Iconic white Sydney Opera House sails on the harbour
+        for (var s = 0; s < 3; s++) {
+          var sx3 = x + 188 + s * 32;
+          for (var r = 0; r < 46; r += 6) {
+            pxRect(ctx, sx3, groundY - 12 - r, Math.max(6, 30 - r * 0.55), 6, '#f7faff');
+          }
+        }
+        pxRect(ctx, x + 180, groundY - 14, 110, 14, '#c7b8a3');
+      }
+    } else if (landmark === 'capetown') {
       period = 340; start = Math.floor((scrollX * 0.20) / period) - 1;
       for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
         x = Math.floor(i * period - scrollX * 0.20);
-        if (landmark === 'capetown') {
-          pxRect(ctx, x, groundY - 94, 150, 94, '#5a6b82');
-          pxRect(ctx, x + 16, groundY - 104, 118, 12, '#7d91ab');
-          pxRect(ctx, x + 20, groundY - 108, 110, 6, '#ffffff');
-        } else if (Math.abs(i) % 2 === 0) {
-          pxRect(ctx, x, groundY - 52, 110, 52, '#c94c2e');
-          pxRect(ctx, x + 12, groundY - 62, 86, 12, '#e06643');
-        } else {
-          for (var s = 0; s < 3; s++) {
-            var sx3 = x + s * 30;
-            for (var r = 0; r < 42; r += 6) {
-              pxRect(ctx, sx3, groundY - 10 - r, Math.max(6, 28 - r * 0.55), 6, '#f5f8ff');
-            }
-          }
-          pxRect(ctx, x - 6, groundY - 12, 102, 12, '#c7b8a3');
-        }
+        pxRect(ctx, x, groundY - 94, 150, 94, '#5a6b82');
+        pxRect(ctx, x + 16, groundY - 104, 118, 12, '#7d91ab');
+        pxRect(ctx, x + 20, groundY - 108, 110, 6, '#ffffff');
       }
     } else if (landmark === 'savanna') {
       drawPixelHills(ctx, w, groundY - 22, scrollX, 0.16, 18, 160, 8, '#a66224', '#cc8033');
@@ -1690,7 +1975,7 @@
     { code: 'JP', name: 'Japonsko', subtitle: 'Kjóto, pagoda a Fudži', lat: 35.68, lon: 139.69, isMountain: true, style: 'autumn', landmark: 'fuji', sky: [[0,'#5d73b8'],[0.55,'#ffb8d0'],[1,'#ffe8f0']], sun: 'sunset', gObs: ['mushroom','fence','rock'], aObs: ['bird'], accent: '#ff77aa' },
     { code: 'EG', name: 'Egypt', subtitle: 'Gíza, Sfinga a velbloudi', lat: 30.04, lon: 31.24, isMountain: false, style: 'desert', landmark: 'pyramids', sky: [[0,'#ff8e3c'],[0.5,'#ffbe55'],[1,'#fff0b8']], sun: 'sun', gObs: ['cactus','rock','box'], aObs: ['bird'], accent: '#f5b027' },
     { code: 'GR', name: 'Řecko', subtitle: 'Santorini a Parthenon', lat: 36.39, lon: 25.46, isMountain: false, style: 'meadow', landmark: 'santorini', sky: [[0,'#1f85ff'],[0.6,'#7ad4ff'],[1,'#e8f8ff']], sun: 'sun', gObs: ['box','bush','rock'], aObs: ['bird'], accent: '#38b6ff' },
-    { code: 'DE', name: 'Německo', subtitle: 'Bavorsko a pohádkový hrad', lat: 48.14, lon: 11.58, isMountain: false, style: 'autumn', landmark: 'bavaria', sky: [[0,'#5c2a6b'],[0.5,'#c95c4c'],[1,'#ffd275']], sun: 'sunset', gObs: ['mushroom','stump','fence'], aObs: ['bird'], accent: '#f59e2d' },
+    { code: 'DE', name: 'Německo', subtitle: 'Bavorsko a pohádkový hrad', lat: 48.14, lon: 11.58, isMountain: false, style: 'meadow', landmark: 'bavaria', sky: [[0,'#3b94e8'],[0.6,'#8fd4ff'],[1,'#e6f5d8']], sun: 'sun', gObs: ['mushroom','stump','fence'], aObs: ['bird'], accent: '#38a86b' },
     { code: 'GB', name: 'Velká Británie', subtitle: 'Londýn, Big Ben a bus', lat: 51.51, lon: -0.13, isMountain: false, style: 'city', landmark: 'london', sky: [[0,'#243254'],[0.55,'#4c5e82'],[1,'#96a7c2']], sun: 'night', gObs: ['hydrant','trashcan','box'], aObs: ['bat','plane'], accent: '#ff4757' },
     { code: 'NL', name: 'Nizozemsko', subtitle: 'Tulipánová pole a mlýny', lat: 52.37, lon: 4.90, isMountain: false, style: 'meadow', landmark: 'holland', sky: [[0,'#45b3ff'],[0.6,'#9ee4ff'],[1,'#e2fad2']], sun: 'sun', gObs: ['fence','bush','box'], aObs: ['bird'], accent: '#ff6b35' },
     { code: 'ES', name: 'Španělsko', subtitle: 'Andalusie a pomeranče', lat: 37.39, lon: -5.98, isMountain: false, style: 'desert', landmark: 'spain', sky: [[0,'#e86f38'],[0.55,'#ffba5c'],[1,'#ffe8a3']], sun: 'sunset', gObs: ['box','rock','cactus'], aObs: ['bird'], accent: '#ff9f1c' },
@@ -1724,7 +2009,7 @@
     { code: 'BG', name: 'Bulharsko', subtitle: 'Rila a údolí růží', lat: 42.13, lon: 23.34, isMountain: true, style: 'snow', landmark: 'rila', sky: [[0,'#2c64b0'],[0.6,'#80c0eb'],[1,'#e0f4ff']], sun: 'sun', gObs: ['rock','stump','snowdrift'], aObs: ['bird'], accent: '#45b864' },
     { code: 'TH', name: 'Thajsko', subtitle: 'Zlaté chrámy v Bangkoku', lat: 13.76, lon: 100.50, isMountain: false, style: 'desert', landmark: 'bangkok', sky: [[0,'#4a235a'],[0.5,'#d95b43'],[1,'#ffd470']], sun: 'sunset', gObs: ['box','bush','rock'], aObs: ['bird','bat'], accent: '#ffd23f' },
     { code: 'VN', name: 'Vietnam', subtitle: 'Zátoka Ha Long', lat: 20.91, lon: 107.18, isMountain: false, style: 'meadow', landmark: 'halong', sky: [[0,'#287d8c'],[0.6,'#79d1c3'],[1,'#d8f7e6']], sun: 'sun', gObs: ['rock','bush','box'], aObs: ['bird'], accent: '#2ec4b6' },
-    { code: 'ID', name: 'Indonésie', subtitle: 'Bali a rýžové terasy', lat: -8.41, lon: 115.19, isMountain: false, style: 'meadow', landmark: 'bali', sky: [[0,'#269eff'],[0.55,'#8ce0ff'],[1,'#dcf7c8']], sun: 'sun', gObs: ['bush','stump','rock'], aObs: ['bird'], accent: '#38c958' },
+    { code: 'ID', name: 'Indonésie', subtitle: 'Bali a rýžové terasy', lat: -8.41, lon: 115.19, isMountain: false, style: 'meadow', landmark: 'bali', sky: [[0,'#4f357a'],[0.45,'#e07b53'],[1,'#ffd985']], sun: 'sunset', gObs: ['bush','stump','rock'], aObs: ['bird'], accent: '#f59e2d' },
     { code: 'PH', name: 'Filipíny', subtitle: 'Laguna Palawan', lat: 9.83, lon: 118.74, isMountain: false, style: 'meadow', landmark: 'palawan', sky: [[0,'#178cff'],[0.6,'#73e2ff'],[1,'#e0fff8']], sun: 'sun', gObs: ['rock','bush','box'], aObs: ['bird'], accent: '#48d1ff' },
     { code: 'NP', name: 'Nepál', subtitle: 'Himálaj a praporky', lat: 27.99, lon: 86.93, isMountain: true, style: 'snow', landmark: 'himalaya', sky: [[0,'#163878'],[0.55,'#5e9ce0'],[1,'#e6f5ff']], sun: 'sun', gObs: ['snowdrift','icicle','rock'], aObs: ['bird'], accent: '#ff4d6d' },
     { code: 'KE', name: 'Keňa', subtitle: 'Savana a žirafy', lat: -1.29, lon: 36.82, isMountain: false, style: 'desert', landmark: 'savanna', sky: [[0,'#5e1f3a'],[0.5,'#e0632b'],[1,'#ffd269']], sun: 'sunset', gObs: ['rock','bush','stump'], aObs: ['bird'], accent: '#ff8c2b' },
