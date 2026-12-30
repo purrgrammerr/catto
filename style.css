@@ -149,6 +149,18 @@ body {
   text-align: right;
 }
 
+.hud-status {
+  color: #7af7ff;
+  border-color: #4a78a8;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.hud-status.partner {
+  color: #ffd95a;
+  border-color: #a68232;
+}
+
 /* Lives (Pixel Hearts) */
 .hud-lives {
   display: flex;
@@ -342,6 +354,75 @@ kbd {
   margin-bottom: 14px;
   font-size: 13px;
   color: var(--text-muted);
+}
+
+/* Cat Wardrobe Selector on Start Screen */
+.wardrobe {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  background: rgba(9, 12, 30, 0.65);
+  border: 2px solid #2d3670;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  text-align: left;
+}
+
+.wardrobe-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.wardrobe-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  min-width: 62px;
+  text-transform: uppercase;
+}
+
+.wardrobe-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  flex: 1;
+}
+
+.wardrobe-btn {
+  padding: 4px 8px;
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  font-weight: 700;
+  color: #e4e9ff;
+  background: #232a60;
+  border: 2px solid #3f4b99;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.wardrobe-btn:hover:not(:disabled) {
+  background: #30397d;
+  border-color: #6b7de0;
+}
+
+.wardrobe-btn.active {
+  color: #161326;
+  background: #ffbe76;
+  border-color: #ffe0b2;
+}
+
+.wardrobe-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.wardrobe-hint {
+  font-size: 11px;
+  color: var(--gold);
+  text-align: right;
 }
 
 .start-best strong {

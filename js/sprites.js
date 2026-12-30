@@ -39,21 +39,37 @@
   }
 
   // =========================================================================
-  // CAT SPRITES (20x16 ginger-and-cream tabby pixel cat facing RIGHT)
+  // CAT SPRITES (20x16 pixel cat facing RIGHT — 4 skins + Tomcat partner!)
   // =========================================================================
-  var CAT_PALETTE = {
-    'K': '#26140c', // dark brown outline
-    'O': '#f58b2a', // main ginger fur
-    'L': '#ffb85c', // bright ginger highlight
-    'D': '#c45a16', // tabby stripe / dark ginger
-    'C': '#fff3d8', // soft cream belly / muzzle / paws
-    'S': '#e6d2b0', // shaded cream
-    'P': '#ff8ea8', // cute pink inner ear & nose
-    'E': '#1a1210', // eye pupil
-    'G': '#4be36d', // bright emerald iris
-    'W': '#ffffff', // eye shine / whisker highlight
-    'R': '#ff4b5c'  // hurt blush / ouch accent
+  var CAT_PALETTES = {
+    ginger: {
+      'K': '#26140c', 'O': '#f58b2a', 'L': '#ffb85c', 'D': '#c45a16',
+      'C': '#fff3d8', 'S': '#e6d2b0', 'P': '#ff8ea8', 'E': '#1a1210',
+      'G': '#4be36d', 'W': '#ffffff', 'R': '#ff4b5c'
+    },
+    black: {
+      'K': '#090910', 'O': '#272a3b', 'L': '#444963', 'D': '#161824',
+      'C': '#41465e', 'S': '#2f3347', 'P': '#ff8eb3', 'E': '#0d0d14',
+      'G': '#ffd95a', 'W': '#ffffff', 'R': '#ff4b5c'
+    },
+    white: {
+      'K': '#3c4054', 'O': '#f7f9ff', 'L': '#ffffff', 'D': '#d5dcf0',
+      'C': '#ffffff', 'S': '#dce3f5', 'P': '#ff99bb', 'E': '#181c2e',
+      'G': '#56c2ff', 'W': '#ffffff', 'R': '#ff4b5c'
+    },
+    calico: {
+      'K': '#261914', 'O': '#fff7eb', 'L': '#ff9c3b', 'D': '#2e262b',
+      'C': '#ffffff', 'S': '#e6dac8', 'P': '#ff8ea8', 'E': '#141010',
+      'G': '#5ce1a6', 'W': '#ffffff', 'R': '#ff4b5c'
+    },
+    tomcat: {
+      'K': '#101422', 'O': '#46516e', 'L': '#6f7ea3', 'D': '#2b3347',
+      'C': '#f2f6ff', 'S': '#cfd9ed', 'P': '#ff8ea8', 'E': '#10121a',
+      'G': '#66e0ff', 'W': '#ffffff', 'R': '#ff4b5c'
+    }
   };
+
+  var CAT_PALETTE = CAT_PALETTES.ginger;
 
   var CAT_FRAMES = {
     run0: [
@@ -220,7 +236,52 @@
     ]
   };
 
-  function drawCat(ctx, x, y, w, h, state, animTime) {
+  function drawCatAccessory(ctx, x, y, w, h, accessory) {
+    if (!accessory || accessory === 'none') return;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    var px = Math.max(2, Math.round(w / 20));
+    var hx = Math.round(x + w * 0.56);
+    var hy = Math.round(y - px * 0.5);
+
+    if (accessory === 'bow') {
+      // Cute pink pixel bow between the ears
+      ctx.fillStyle = '#4a0d26';
+      ctx.fillRect(hx - px * 2, hy, px * 5, px * 3);
+      ctx.fillStyle = '#ff66a3';
+      ctx.fillRect(hx - px * 2 + 1, hy + 1, px * 2 - 1, px * 2);
+      ctx.fillRect(hx + px, hy + 1, px * 2 - 1, px * 2);
+      ctx.fillStyle = '#ffd1e6';
+      ctx.fillRect(hx, hy + 1, px, px * 2);
+    } else if (accessory === 'crown') {
+      // Golden pixel crown
+      var cy = Math.round(y - px * 2.2);
+      ctx.fillStyle = '#593300';
+      ctx.fillRect(hx - px * 2, cy, px * 5, px * 3);
+      ctx.fillStyle = '#ffd93d';
+      ctx.fillRect(hx - px * 2 + 1, cy + px, px * 5 - 2, px * 2 - 1);
+      ctx.fillRect(hx - px * 2 + 1, cy + 1, px, px);
+      ctx.fillRect(hx, cy, px, px * 2);
+      ctx.fillRect(hx + px * 2 - 1, cy + 1, px, px);
+      ctx.fillStyle = '#ff4b72';
+      ctx.fillRect(hx, cy + px + 1, px, px - 1);
+    } else if (accessory === 'hat') {
+      // Cozy retro explorer hat
+      var hatY = Math.round(y - px * 2.4);
+      ctx.fillStyle = '#24140b';
+      ctx.fillRect(hx - px * 3, hatY + px * 2, px * 7, px + 1);
+      ctx.fillRect(hx - px * 2, hatY, px * 5, px * 2);
+      ctx.fillStyle = '#8d5524';
+      ctx.fillRect(hx - px * 2 + 1, hatY + 1, px * 5 - 2, px * 2);
+      ctx.fillStyle = '#c47c3e';
+      ctx.fillRect(hx - px * 3 + 1, hatY + px * 2, px * 7 - 2, px);
+      ctx.fillStyle = '#5ce1a6';
+      ctx.fillRect(hx - px * 2 + 1, hatY + px + 1, px * 5 - 2, Math.max(2, Math.round(px * 0.6)));
+    }
+    ctx.restore();
+  }
+
+  function drawCat(ctx, x, y, w, h, state, animTime, skin, accessory) {
     var t = animTime || 0;
     var key = 'idle0';
     if (state === 'run') {
@@ -236,8 +297,24 @@
       var cycle = t % 3.2;
       key = (cycle > 2.95) ? 'idle1' : 'idle0';
     }
-    var sprite = buildSpriteCanvas('cat_' + key, CAT_FRAMES[key], CAT_PALETTE);
+    var skinId = (skin && CAT_PALETTES[skin]) ? skin : 'ginger';
+    var sprite = buildSpriteCanvas('cat_' + skinId + '_' + key, CAT_FRAMES[key], CAT_PALETTES[skinId]);
     drawCached(ctx, sprite, x, y, w, h);
+
+    // Subtle little bandana on Tomcat so he's immediately recognizable as the partner
+    if (skinId === 'tomcat') {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      var bx = Math.round(x + w * 0.56);
+      var by = Math.round(y + h * 0.48);
+      ctx.fillStyle = '#ff6b7a';
+      ctx.fillRect(bx, by, Math.round(w * 0.16), Math.max(4, Math.round(h * 0.1)));
+      ctx.restore();
+    }
+
+    if (accessory && accessory !== 'none') {
+      drawCatAccessory(ctx, x, y, w, h, accessory);
+    }
   }
 
   // =========================================================================
@@ -991,12 +1068,114 @@
     drawCached(ctx, sprite, x, y, size, Math.round(size * (10 / 11)));
   }
 
+  // =========================================================================
+  // POWER-UPS (Milk Bowl = +1 Life, Yarn Ball = Magnet + Shield) & BUTTERFLY
+  // =========================================================================
+  var MILK_PALETTE = {
+    'K': '#1c2340', 'W': '#ffffff', 'C': '#dff5ff', 'B': '#ff6b8a', 'D': '#c9385b', 'L': '#ffb3c6'
+  };
+  var MILK_MATRIX = [
+    '..............',
+    '....WW..WW....',
+    '..KKWWWWWWKK..',
+    '.KWWWWWWWWWWK.',
+    'KWWCCCCCCCCWWK',
+    'KBBBBBBBBBBBBK',
+    '.KBLBBBBBBBDK.',
+    '.KBBBBBBBBDDK.',
+    '..KDDDDDDDDK..',
+    '...KKKKKKKK...'
+  ];
+
+  var YARN_PALETTE = {
+    'K': '#2b0f3b', 'M': '#ff5ca8', 'L': '#ff99cc', 'D': '#b8256e', 'W': '#ffe6f2'
+  };
+  var YARN_MATRIX = [
+    '....KKKKKK....',
+    '..KKLLMMLLKK..',
+    '.KLLMWWMLLLLK.',
+    'KLMLLMMMDMLLMK',
+    'KMMDLLMMDMLLMK',
+    'KMDMMDLLMMMDMK',
+    'KMMMDMMDLLMDMK',
+    '.KDDMMMMDDDMK.',
+    '..KKDDDDDDKKK.',
+    '....KKKKKK..KK'
+  ];
+
+  var BUTTERFLY_PALETTE = {
+    'K': '#3b2005', 'G': '#ffd93d', 'L': '#fff7a8', 'O': '#ff9f43', 'W': '#ffffff'
+  };
+  var BUTTERFLY_FRAMES = [
+    [
+      '.KKK......KKK.',
+      'KLLGK....KGLLK',
+      'KGWGGK..KGGWGK',
+      'KGGGGKKKKGGGGK',
+      '.KOOGGKKGGOOK.',
+      '..KKOGKKGOKK..',
+      '...KOGKKGOK...',
+      '....KKKKKK....'
+    ],
+    [
+      '..............',
+      '...KK....KK...',
+      '..KLLK..KLLK..',
+      '.KGGWKKKKWGGK.',
+      '.KGGGGKKGGGGK.',
+      '..KOOOKKOOOK..',
+      '...KKKKKKKK...',
+      '..............'
+    ]
+  ];
+
+  function drawPowerup(ctx, x, y, w, h, kind, animTime) {
+    var t = animTime || 0;
+    ctx.save();
+    var cx = x + w * 0.5;
+    var cy = y + h * 0.5;
+    var rad = Math.max(w, h) * 0.72;
+    ctx.fillStyle = (kind === 'milk') ? 'rgba(130, 225, 255, 0.28)' : 'rgba(255, 110, 190, 0.28)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = (kind === 'milk') ? 'rgba(200, 245, 255, 0.85)' : 'rgba(255, 185, 225, 0.85)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad * 0.84, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    var sprite = (kind === 'milk')
+      ? buildSpriteCanvas('pw_milk', MILK_MATRIX, MILK_PALETTE)
+      : buildSpriteCanvas('pw_yarn', YARN_MATRIX, YARN_PALETTE);
+    drawCached(ctx, sprite, x, y, w, h);
+  }
+
+  function drawButterfly(ctx, x, y, w, h, animTime) {
+    var t = animTime || 0;
+    var frame = Math.floor(t * 10) % 2;
+    ctx.save();
+    var cx = x + w * 0.5;
+    var cy = y + h * 0.5;
+    ctx.fillStyle = 'rgba(255, 225, 100, 0.26)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.max(w, h) * 0.75, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    var sprite = buildSpriteCanvas('butterfly_' + frame, BUTTERFLY_FRAMES[frame], BUTTERFLY_PALETTE);
+    drawCached(ctx, sprite, x, y, w, h);
+  }
+
   window.Catto.Sprites = {
     drawCat: drawCat,
     drawMouse: drawMouse,
     drawObstacle: drawObstacle,
     drawPlatform: drawPlatform,
     drawBouncePad: drawBouncePad,
+    drawPowerup: drawPowerup,
+    drawButterfly: drawButterfly,
     drawHeart: drawHeart
   };
 })();

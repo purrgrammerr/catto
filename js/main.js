@@ -26,6 +26,7 @@
     var hudMice = document.getElementById('hudMice');
     var hudMiceBar = document.getElementById('hudMiceBar');
     var hudLives = document.getElementById('hudLives');
+    var hudStatus = document.getElementById('hudStatus');
     var hudScore = document.getElementById('hudScore');
     var hudBest = document.getElementById('hudBest');
     var btnPause = document.getElementById('btnPause');
@@ -52,12 +53,16 @@
     var btnRestart = document.getElementById('btnRestart');
     var btnJump = document.getElementById('btnJump');
     var btnDrop = document.getElementById('btnDrop');
+    var skinButtons = document.getElementById('skinButtons');
+    var accButtons = document.getElementById('accButtons');
+    var wardrobeHint = document.getElementById('wardrobeHint');
 
     var lastRenderedLives = -1;
     var lastRenderedScore = -1;
     var lastRenderedBest = -1;
     var lastRenderedMiceKey = '';
     var lastRenderedLevelKey = '';
+    var lastRenderedStatusKey = '';
 
     function renderLives(lives, maxLives) {
       if (lives === lastRenderedLives) return;
@@ -105,6 +110,63 @@
       }
 
       renderLives(st.lives, st.maxLives);
+
+      if (hudStatus) {
+        var badges = [];
+        if (st.comboMult > 1) badges.push('×' + st.comboMult);
+        if (st.hasShield) badges.push('Štít');
+        if (st.magnetTimer > 0) badges.push('Magnet ' + Math.ceil(st.magnetTimer) + 's');
+        if (st.tomcatActive) badges.push('S kocourem');
+        var statusText = badges.join(' • ');
+        if (statusText !== lastRenderedStatusKey) {
+          lastRenderedStatusKey = statusText;
+          hudStatus.textContent = statusText;
+          hudStatus.classList.toggle('hidden', !statusText);
+          hudStatus.classList.toggle('partner', !!st.tomcatActive && !st.hasShield && st.magnetTimer <= 0);
+        }
+      }
+    }
+
+    function renderWardrobe() {
+      if (!skinButtons || !accButtons || typeof game.getWardrobeState !== 'function') return;
+      var w = game.getWardrobeState();
+      if (wardrobeHint) {
+        wardrobeHint.textContent = 'Nasbírané myšky celkem: ' + w.lifetimeMice;
+      }
+
+      skinButtons.innerHTML = '';
+      for (var i = 0; i < w.skins.length; i++) {
+        (function (item) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          var unlocked = w.lifetimeMice >= item.cost;
+          btn.className = 'wardrobe-btn' + (w.skin === item.id ? ' active' : '');
+          btn.disabled = !unlocked;
+          btn.textContent = unlocked ? item.label : (item.label + ' (' + item.cost + ')');
+          btn.addEventListener('click', function () {
+            if (window.Catto.Audio) { window.Catto.Audio.unlock(); window.Catto.Audio.playClick(); }
+            if (game.setSkin(item.id)) renderWardrobe();
+          });
+          skinButtons.appendChild(btn);
+        })(w.skins[i]);
+      }
+
+      accButtons.innerHTML = '';
+      for (var j = 0; j < w.accessories.length; j++) {
+        (function (item) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          var unlocked = w.lifetimeMice >= item.cost;
+          btn.className = 'wardrobe-btn' + (w.accessory === item.id ? ' active' : '');
+          btn.disabled = !unlocked;
+          btn.textContent = unlocked ? item.label : (item.label + ' (' + item.cost + ')');
+          btn.addEventListener('click', function () {
+            if (window.Catto.Audio) { window.Catto.Audio.unlock(); window.Catto.Audio.playClick(); }
+            if (game.setAccessory(item.id)) renderWardrobe();
+          });
+          accButtons.appendChild(btn);
+        })(w.accessories[j]);
+      }
     }
 
     function onStateChange(st) {
@@ -116,6 +178,7 @@
       btnPause.disabled = (st.state === 'start' || st.state === 'gameover');
 
       if (st.state === 'start') {
+        renderWardrobe();
         if (st.bestScore > 0) {
           startBest.textContent = String(st.bestScore);
           startBestWrap.classList.remove('hidden');

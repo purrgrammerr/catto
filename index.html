@@ -24,6 +24,7 @@
 
       <div class="hud-group hud-center">
         <div class="hud-lives" id="hudLives" aria-label="Životy"></div>
+        <div class="hud-pill hud-status hidden" id="hudStatus"></div>
       </div>
 
       <div class="hud-group hud-right">
@@ -52,13 +53,25 @@
         <div class="overlay-card start-card">
           <div class="pixel-badge">★ RETRO ARCADE ★</div>
           <h1 class="game-title">CATTO</h1>
-          <p class="game-subtitle">Pixelová kočička</p>
+          <p class="game-subtitle">Doběhni přes 5 krajin ke svému kocourovi!</p>
 
           <ul class="instructions">
             <li><kbd>Klepnutí</kbd> / <kbd>Mezerník</kbd> / <kbd>↑</kbd> — <strong>Skok</strong> (2× <strong>Dvojitý skok</strong>)</li>
             <li><kbd>⬇ Dolů</kbd> / <kbd>↓</kbd> / <kbd>S</kbd> — <strong>Seskočit dolů</strong> z můstku či obláčku</li>
-            <li>Sbírej <strong>svítící mini myšky</strong>, využívej pružiny do nebes a vyhýbej se překážkám!</li>
+            <li>Sbírej <strong>svítící myšky</strong>, misky mlíčka, klubíčka i zlatého motýlka!</li>
           </ul>
+
+          <div class="wardrobe" id="wardrobePanel" aria-label="Vzhled kočičky">
+            <div class="wardrobe-row">
+              <span class="wardrobe-label">Kočička:</span>
+              <div class="wardrobe-btns" id="skinButtons"></div>
+            </div>
+            <div class="wardrobe-row">
+              <span class="wardrobe-label">Doplněk:</span>
+              <div class="wardrobe-btns" id="accButtons"></div>
+            </div>
+            <p class="wardrobe-hint" id="wardrobeHint">Celkem myšek: 0</p>
+          </div>
 
           <p class="start-best hidden" id="startBestWrap">
             Tvůj rekord: <strong id="startBest">0</strong>

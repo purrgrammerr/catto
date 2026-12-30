@@ -4,6 +4,23 @@
   window.Catto = window.Catto || {};
 
   var BEST_SCORE_KEY = 'catto_best_score_v1';
+  var LIFETIME_MICE_KEY = 'catto_lifetime_mice_v1';
+  var SKIN_KEY = 'catto_skin_v1';
+  var ACC_KEY = 'catto_acc_v1';
+
+  var WARDROBE_SKINS = [
+    { id: 'ginger', label: 'Zrzka', cost: 0 },
+    { id: 'black', label: 'Černá', cost: 0 },
+    { id: 'white', label: 'Bílá', cost: 15 },
+    { id: 'calico', label: 'Tříbarevná', cost: 30 }
+  ];
+
+  var WARDROBE_ACCESSORIES = [
+    { id: 'none', label: 'Bez', cost: 0 },
+    { id: 'bow', label: 'Mašlička', cost: 0 },
+    { id: 'crown', label: 'Korunka', cost: 20 },
+    { id: 'hat', label: 'Klobouček', cost: 40 }
+  ];
 
   // Dimensions for each obstacle type (tuned for fair, crisp readability on 960x540)
   var OBSTACLE_DIMS = {
@@ -57,6 +74,31 @@
     }
   }
 
+  function loadStorageInt(key, fallback) {
+    try {
+      var val = parseInt(window.localStorage.getItem(key), 10);
+      return isNaN(val) || val < 0 ? fallback : val;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function loadStorageStr(key, fallback) {
+    try {
+      return window.localStorage.getItem(key) || fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function saveStorage(key, val) {
+    try {
+      window.localStorage.setItem(key, String(val));
+    } catch (e) {
+      // Ignore
+    }
+  }
+
   function GameEngine(canvas, callbacks) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
@@ -90,6 +132,18 @@
     this.lives = this.maxLives;
     this.miceCollected = 0;
     this.totalMiceCollected = 0;
+    this.lifetimeMice = loadStorageInt(LIFETIME_MICE_KEY, 0);
+    this.catSkin = loadStorageStr(SKIN_KEY, 'ginger');
+    this.catAccessory = loadStorageStr(ACC_KEY, 'none');
+
+    // Combo, power-ups & Tomcat partner (joins after completing Level 5!)
+    this.combo = 0;
+    this.comboTimer = 0;
+    this.magnetTimer = 0;
+    this.hasShield = false;
+    this.speechBubble = { text: '', timer: 0 };
+    this.tomcat = { active: false, x: 92, y: 0, vy: 0, onGround: true };
+    this.catTrail = [];
 
     // World & timing
     this.scrollX = 0;
@@ -100,7 +154,7 @@
 
     // Cat entity
     this.cat = {
-      x: 148,
+      x: 158,
       y: 0,
       w: 56,
       h: 48,
@@ -116,12 +170,15 @@
       jumpHeld: false
     };
     this.cat.y = this.getGroundY() - this.cat.h;
+    this.tomcat.y = this.cat.y;
 
     // Dynamic entities
     this.obstacles = [];
     this.mice = [];
     this.platforms = [];
     this.bouncePads = [];
+    this.powerups = [];
+    this.butterflies = [];
     this.particles = [];
     this.floatingTexts = [];
 
@@ -129,6 +186,8 @@
     this.obstacleTimer = 1.4;
     this.mouseTimer = 0.85;
     this.routeTimer = 2.6;
+    this.powerupTimer = 11.5;
+    this.butterflyTimer = 13.0;
     this.lastRouteType = -1;
 
     // Visual effects
@@ -226,12 +285,28 @@
     this.mice = [];
     this.platforms = [];
     this.bouncePads = [];
+    this.powerups = [];
+    this.butterflies = [];
     this.particles = [];
     this.floatingTexts = [];
+
+    this.combo = 0;
+    this.comboTimer = 0;
+    this.magnetTimer = 0;
+    this.hasShield = false;
+    this.speechBubble = { text: '', timer: 0 };
+    this.tomcat.active = false;
+    this.tomcat.x = this.cat.x - 58;
+    this.tomcat.y = this.cat.y;
+    this.tomcat.vy = 0;
+    this.tomcat.onGround = true;
+    this.catTrail = [];
 
     this.obstacleTimer = 1.35;
     this.mouseTimer = 0.8;
     this.routeTimer = 2.4;
+    this.powerupTimer = 11.0;
+    this.butterflyTimer = 12.5;
     this.lastRouteType = -1;
     this.shakeTimer = 0;
     this.shakeMagnitude = 0;
@@ -361,17 +436,22 @@
   };
 
   GameEngine.prototype.advanceLevel = function () {
+    var prevLevel = this.level;
     this.level += 1;
     this.miceCollected = 0;
     this.config = this.getSafeConfig(this.level);
 
-    // Bonus score for completing level
-    this.score += 100;
+    // Special Tomcat Reunion after completing Level 5!
+    var isTomcatReunion = (prevLevel === 5 && !this.tomcat.active);
+
+    // Bonus score for completing level (+500 on Tomcat reunion, +100 normal)
+    var bonus = isTomcatReunion ? 500 : 100;
+    this.score += bonus;
     this.checkBestScore();
 
     // Clear hazards and grant brief invulnerability for smooth transition
     this.obstacles = [];
-    this.cat.invulnTimer = Math.max(this.cat.invulnTimer, 1.8);
+    this.cat.invulnTimer = Math.max(this.cat.invulnTimer, 2.0);
 
     // Snap cat safely if groundHeight changed
     var groundY = this.getGroundY();
@@ -383,22 +463,96 @@
       this.cat.jumpsUsed = 0;
     }
 
-    this.obstacleTimer = 1.75;
+    this.obstacleTimer = 1.9;
     this.mouseTimer = 1.1;
-    this.routeTimer = Math.max(this.routeTimer, 1.8);
+    this.routeTimer = Math.max(this.routeTimer, 1.9);
 
-    this.showLevelBanner(this.config.level, this.config.name, this.config.subtitle, 1.8);
-    this.spawnConfetti(48);
-    this.addFloatingText(this.cat.x + 20, this.cat.y - 16, 'LEVEL UP! +100', '#ffd95a', 1.35);
-
-    if (this.audio) {
-      this.audio.playLevelUp();
-      if (typeof this.audio.setMusicLevel === 'function') {
-        this.audio.setMusicLevel(this.level);
+    if (isTomcatReunion) {
+      this.tomcat.active = true;
+      this.tomcat.x = this.cat.x - 62;
+      this.tomcat.y = this.cat.y;
+      this.tomcat.vy = 0;
+      this.tomcat.onGround = this.cat.onGround;
+      this.catTrail = [];
+      this.showLevelBanner(
+        this.config.level,
+        'Setkání s kocourem! • ' + this.config.name,
+        'Od teď běžíte společnou trasu! (+500 bodů)',
+        2.6
+      );
+      this.spawnConfetti(34);
+      this.showSpeech('Ahoj! ♥', 1.6);
+      this.addFloatingText(this.cat.x + 20, this.cat.y - 20, 'KOCOUR! +500 ★', '#ffd95a', 1.6);
+      if (this.audio) {
+        if (typeof this.audio.playReunion === 'function') {
+          this.audio.playReunion();
+        } else {
+          this.audio.playLevelUp();
+        }
+        if (typeof this.audio.setMusicLevel === 'function') {
+          this.audio.setMusicLevel(this.level);
+        }
+      }
+    } else {
+      this.showLevelBanner(this.config.level, this.config.name, this.config.subtitle, 1.8);
+      this.spawnConfetti(36);
+      this.showSpeech('Mňau!', 1.1);
+      this.addFloatingText(this.cat.x + 20, this.cat.y - 16, 'LEVEL UP! +100', '#ffd95a', 1.35);
+      if (this.audio) {
+        this.audio.playLevelUp();
+        if (typeof this.audio.setMusicLevel === 'function') {
+          this.audio.setMusicLevel(this.level);
+        }
       }
     }
 
     this.notifyHUD();
+  };
+
+  GameEngine.prototype.showSpeech = function (text, duration) {
+    this.speechBubble.text = text;
+    this.speechBubble.timer = duration || 1.1;
+  };
+
+  GameEngine.prototype.getComboMultiplier = function () {
+    if (this.combo >= 10) return 4;
+    if (this.combo >= 6) return 3;
+    if (this.combo >= 3) return 2;
+    return 1;
+  };
+
+  GameEngine.prototype.setSkin = function (skinId) {
+    for (var i = 0; i < WARDROBE_SKINS.length; i++) {
+      if (WARDROBE_SKINS[i].id === skinId && this.lifetimeMice >= WARDROBE_SKINS[i].cost) {
+        this.catSkin = skinId;
+        saveStorage(SKIN_KEY, skinId);
+        this.notifyHUD();
+        return true;
+      }
+    }
+    return false;
+  };
+
+  GameEngine.prototype.setAccessory = function (accId) {
+    for (var i = 0; i < WARDROBE_ACCESSORIES.length; i++) {
+      if (WARDROBE_ACCESSORIES[i].id === accId && this.lifetimeMice >= WARDROBE_ACCESSORIES[i].cost) {
+        this.catAccessory = accId;
+        saveStorage(ACC_KEY, accId);
+        this.notifyHUD();
+        return true;
+      }
+    }
+    return false;
+  };
+
+  GameEngine.prototype.getWardrobeState = function () {
+    return {
+      lifetimeMice: this.lifetimeMice,
+      skin: this.catSkin,
+      accessory: this.catAccessory,
+      skins: WARDROBE_SKINS,
+      accessories: WARDROBE_ACCESSORIES
+    };
   };
 
   GameEngine.prototype.showLevelBanner = function (levelNum, name, subtitle, duration) {
@@ -462,6 +616,18 @@
     }
     if (this.levelBannerTimer > 0) {
       this.levelBannerTimer = Math.max(0, this.levelBannerTimer - dt);
+    }
+    if (this.comboTimer > 0) {
+      this.comboTimer = Math.max(0, this.comboTimer - dt);
+      if (this.comboTimer === 0) {
+        this.combo = 0;
+      }
+    }
+    if (this.magnetTimer > 0) {
+      this.magnetTimer = Math.max(0, this.magnetTimer - dt);
+    }
+    if (this.speechBubble.timer > 0) {
+      this.speechBubble.timer = Math.max(0, this.speechBubble.timer - dt);
     }
 
     // Move platforms & bounce pads first so landing checks use up-to-date X
@@ -564,11 +730,37 @@
       this.spawnMouseGroup();
     }
 
+    // Spawn power-ups (milk bowl / yarn ball)
+    this.powerupTimer -= dt;
+    if (this.powerupTimer <= 0) {
+      this.spawnPowerup();
+    }
+
+    // Spawn secret golden butterfly leading to sky treasure
+    this.butterflyTimer -= dt;
+    if (this.butterflyTimer <= 0) {
+      this.spawnButterfly();
+    }
+
+    // Update Tomcat partner trail (smoothly mirrors cat jumps & landings!)
+    if (this.tomcat.active) {
+      this.catTrail.push({ y: this.cat.y, vy: this.cat.vy, onGround: this.cat.onGround });
+      if (this.catTrail.length > 13) {
+        var sample = this.catTrail.shift();
+        this.tomcat.y = sample.y;
+        this.tomcat.vy = sample.vy;
+        this.tomcat.onGround = sample.onGround;
+      }
+      this.tomcat.x = this.cat.x - 62;
+    }
+
     // Update obstacles & check collisions
     this.updateObstacles(dt, speed);
 
-    // Update mini mice & check pickups
+    // Update mini mice, power-ups & butterflies
     this.updateMice(dt, speed);
+    this.updatePowerups(dt, speed);
+    this.updateButterflies(dt, speed);
 
     // Update particles & floating texts
     this.updateParticles(dt);
@@ -807,6 +999,125 @@
     this.routeTimer = randRange(3.6, 5.0);
   };
 
+  // --- Power-Ups & Secret Golden Butterfly ---
+
+  GameEngine.prototype.spawnPowerup = function () {
+    var groundY = this.getGroundY();
+    var kind = (this.lives < this.maxLives && Math.random() < 0.65) ? 'milk' : 'yarn';
+    var y = groundY - randRange(54, 128);
+    this.powerups.push({
+      kind: kind,
+      x: this.width + 60,
+      y: y,
+      baseY: y,
+      w: 36,
+      h: 30,
+      phase: Math.random() * Math.PI * 2
+    });
+    this.powerupTimer = randRange(12.5, 17.5);
+  };
+
+  GameEngine.prototype.updatePowerups = function (dt, speed) {
+    var catBox = { x: this.cat.x, y: this.cat.y, w: this.cat.w, h: this.cat.h };
+    for (var i = this.powerups.length - 1; i >= 0; i--) {
+      var pw = this.powerups[i];
+      pw.x -= speed * dt;
+      pw.y = pw.baseY + Math.sin(this.time * 4 + pw.phase) * 6;
+      if (pw.x + pw.w < -50) {
+        this.powerups.splice(i, 1);
+        continue;
+      }
+      if (this.rectsOverlap(catBox, pw)) {
+        if (pw.kind === 'milk') {
+          if (this.lives < this.maxLives) {
+            this.lives += 1;
+            this.addFloatingText(pw.x, pw.y - 10, '+1 ♥ MLÍČKO!', '#7af7ff', 1.2);
+          } else {
+            this.score += 75;
+            this.checkBestScore();
+            this.addFloatingText(pw.x, pw.y - 10, '+75 MLÍČKO!', '#7af7ff', 1.2);
+          }
+          this.showSpeech('Mňam!', 1.0);
+          this.spawnSparkles(pw.x + 18, pw.y + 15, 12, '#7af7ff');
+        } else {
+          this.magnetTimer = 6.5;
+          this.hasShield = true;
+          this.addFloatingText(pw.x, pw.y - 10, 'MAGNET + ŠTÍT!', '#ff99cc', 1.25);
+          this.showSpeech('Klubíčko!', 1.0);
+          this.spawnSparkles(pw.x + 18, pw.y + 15, 14, '#ff99cc');
+        }
+        if (this.audio && typeof this.audio.playPowerup === 'function') {
+          this.audio.playPowerup();
+        }
+        this.powerups.splice(i, 1);
+        this.notifyHUD();
+      }
+    }
+  };
+
+  GameEngine.prototype.spawnButterfly = function () {
+    var groundY = this.getGroundY();
+    var style = (this.config && this.config.platformStyle) ? this.config.platformStyle : 'meadow';
+    var startX = this.width + 60;
+    var skyY = groundY - 228;
+
+    // Butterfly gently flutters ahead and leads to a secret golden sky cloud!
+    this.butterflies.push({
+      x: startX,
+      y: groundY - 135,
+      baseY: groundY - 165,
+      w: 34,
+      h: 24,
+      phase: Math.random() * Math.PI * 2
+    });
+
+    // Place a secret sky treasure cloud right behind the butterfly
+    this.platforms.push({ x: startX + 165, y: skyY, w: 205, h: 20, tier: 'sky', style: style });
+    this.spawnSingleMouse(startX + 205, skyY - 40, true);
+    this.spawnSingleMouse(startX + 265, skyY - 40, true);
+    this.spawnSingleMouse(startX + 320, skyY - 40);
+
+    this.butterflyTimer = randRange(15.5, 22.0);
+  };
+
+  GameEngine.prototype.updateButterflies = function (dt, speed) {
+    var catBox = { x: this.cat.x - 4, y: this.cat.y - 4, w: this.cat.w + 8, h: this.cat.h + 8 };
+    for (var i = this.butterflies.length - 1; i >= 0; i--) {
+      var bf = this.butterflies[i];
+      bf.x -= speed * 0.88 * dt;
+      bf.y = bf.baseY + Math.sin(this.time * 5.2 + bf.phase) * 26;
+      if (Math.random() < 0.25) {
+        this.particles.push({
+          x: bf.x + bf.w * 0.5,
+          y: bf.y + bf.h * 0.5,
+          vx: randRange(-30, 10),
+          vy: randRange(-15, 15),
+          size: 4,
+          color: '#ffe45c',
+          life: 0.35,
+          maxLife: 0.35,
+          gravity: 20
+        });
+      }
+      if (bf.x + bf.w < -60) {
+        this.butterflies.splice(i, 1);
+        continue;
+      }
+      if (this.rectsOverlap(catBox, bf)) {
+        this.score += 100;
+        this.checkBestScore();
+        this.spawnSparkles(bf.x + 17, bf.y + 12, 16, '#ffd95a');
+        this.addFloatingText(bf.x, bf.y - 10, '+100 MOTÝLEK!', '#ffd95a', 1.3);
+        this.showSpeech('Do nebes!', 1.1);
+        if (this.audio && typeof this.audio.playButterfly === 'function') {
+          this.audio.playButterfly();
+        }
+        this.butterflies.splice(i, 1);
+        this.notifyHUD();
+      }
+    }
+  };
+
   GameEngine.prototype.spawnMouseGroup = function () {
     var cfg = this.config;
     var groundY = this.getGroundY();
@@ -906,6 +1217,23 @@
   };
 
   GameEngine.prototype.handlePlayerHit = function () {
+    // Yarn Ball Shield absorbs 1 hit cleanly!
+    if (this.hasShield) {
+      this.hasShield = false;
+      this.cat.invulnTimer = 1.2;
+      this.shakeTimer = 0.16;
+      this.shakeMagnitude = 5;
+      this.spawnSparkles(this.cat.x + this.cat.w * 0.5, this.cat.y + this.cat.h * 0.5, 14, '#ff99cc');
+      this.addFloatingText(this.cat.x + 10, this.cat.y - 12, 'ŠTÍT OCHRÁNIL!', '#ff99cc', 1.1);
+      if (this.audio && typeof this.audio.playShieldBreak === 'function') {
+        this.audio.playShieldBreak();
+      }
+      this.notifyHUD();
+      return;
+    }
+
+    this.combo = 0;
+    this.comboTimer = 0;
     this.lives = Math.max(0, this.lives - 1);
     this.shakeTimer = 0.28;
     this.shakeMagnitude = 8;
@@ -937,17 +1265,40 @@
   };
 
   GameEngine.prototype.updateMice = function (dt, speed) {
-    // Generous pickup hitbox for mini mice
+    // Generous pickup hitbox for mini mice (plus Tomcat partner catches missed mice too!)
     var catPickupBox = {
       x: this.cat.x + 4,
       y: this.cat.y + 4,
       w: this.cat.w - 8,
       h: this.cat.h - 6
     };
+    var tomcatBox = this.tomcat.active ? {
+      x: this.tomcat.x + 4,
+      y: this.tomcat.y + 4,
+      w: this.cat.w - 8,
+      h: this.cat.h - 6
+    } : null;
+
+    var catCx = this.cat.x + this.cat.w * 0.5;
+    var catCy = this.cat.y + this.cat.h * 0.5;
 
     for (var i = this.mice.length - 1; i >= 0; i--) {
       var m = this.mice[i];
       m.x -= speed * dt;
+
+      // Mouse Magnet pull when Yarn Ball is active!
+      if (this.magnetTimer > 0) {
+        var dx = catCx - (m.x + m.w * 0.5);
+        var dy = catCy - (m.y + m.h * 0.5);
+        var dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < 220 && dist > 1) {
+          var pull = 440 * dt;
+          m.x += (dx / dist) * pull;
+          m.y += (dy / dist) * pull;
+          m.baseY = m.y;
+        }
+      }
+
       // Gentle bobbing for airborne mice
       var groundY = this.getGroundY();
       if (m.baseY < groundY - 36) {
@@ -960,7 +1311,7 @@
       }
 
       var mBox = { x: m.x - 4, y: m.y - 4, w: m.w + 8, h: m.h + 8 };
-      if (this.rectsOverlap(catPickupBox, mBox)) {
+      if (this.rectsOverlap(catPickupBox, mBox) || (tomcatBox && this.rectsOverlap(tomcatBox, mBox))) {
         this.collectMouse(m);
         this.mice.splice(i, 1);
       }
@@ -968,21 +1319,33 @@
   };
 
   GameEngine.prototype.collectMouse = function (mouse) {
-    var points = mouse.isGolden ? 50 : 10;
+    this.combo += 1;
+    this.comboTimer = 2.8;
+    var mult = this.getComboMultiplier();
+
+    var basePoints = mouse.isGolden ? 50 : 10;
+    var points = basePoints * mult;
     var miceValue = mouse.isGolden ? 2 : 1;
 
     this.score += points;
     this.miceCollected += miceValue;
     this.totalMiceCollected += miceValue;
+    this.lifetimeMice += miceValue;
+    saveStorage(LIFETIME_MICE_KEY, this.lifetimeMice);
     this.checkBestScore();
+
+    var multTag = mult > 1 ? (' ×' + mult) : '';
+    if (this.combo === 3 || this.combo === 6 || this.combo === 10) {
+      this.showSpeech('Mňau ×' + mult + '!', 0.95);
+    }
 
     if (mouse.isGolden) {
       this.spawnSparkles(mouse.x + mouse.w * 0.5, mouse.y + mouse.h * 0.5, 16, '#ffd95a');
-      this.addFloatingText(mouse.x, mouse.y - 8, '+50 ★', '#ffd95a', 1.1);
+      this.addFloatingText(mouse.x, mouse.y - 8, '+' + points + ' ★' + multTag, '#ffd95a', 1.15);
       if (this.audio) this.audio.playGoldenMouse();
     } else {
       this.spawnSparkles(mouse.x + mouse.w * 0.5, mouse.y + mouse.h * 0.5, 9, '#ffffff');
-      this.addFloatingText(mouse.x, mouse.y - 6, '+10', '#ffffff', 0.85);
+      this.addFloatingText(mouse.x, mouse.y - 6, '+' + points + multTag, mult > 1 ? '#7af7ff' : '#ffffff', 0.85);
       if (this.audio) this.audio.playMouse();
     }
 
@@ -1185,6 +1548,20 @@
       }
     }
 
+    // 3b. Power-ups (Milk Bowl / Yarn Ball) & Secret Golden Butterfly
+    for (var pwIdx = 0; pwIdx < this.powerups.length; pwIdx++) {
+      var pw = this.powerups[pwIdx];
+      if (this.sprites && typeof this.sprites.drawPowerup === 'function') {
+        this.sprites.drawPowerup(ctx, Math.round(pw.x), Math.round(pw.y), pw.w, pw.h, pw.kind, this.time);
+      }
+    }
+    for (var bfIdx = 0; bfIdx < this.butterflies.length; bfIdx++) {
+      var bf = this.butterflies[bfIdx];
+      if (this.sprites && typeof this.sprites.drawButterfly === 'function') {
+        this.sprites.drawButterfly(ctx, Math.round(bf.x), Math.round(bf.y), bf.w, bf.h, this.time);
+      }
+    }
+
     // 4. Obstacles (plus subtle right-edge warning for incoming aerial hazards)
     for (var j = 0; j < this.obstacles.length; j++) {
       var o = this.obstacles[j];
@@ -1235,6 +1612,34 @@
         5
       );
 
+      // 5a. Tomcat Partner running alongside (from Level 6 onwards!)
+      if (this.tomcat.active && this.sprites && typeof this.sprites.drawCat === 'function') {
+        var tomState = this.tomcat.onGround ? 'run' : (this.tomcat.vy < 0 ? 'jump' : 'fall');
+        if (this.state === 'start') tomState = 'idle';
+        this.sprites.drawCat(
+          ctx,
+          Math.round(this.tomcat.x),
+          Math.round(this.tomcat.y),
+          this.cat.w,
+          this.cat.h,
+          tomState,
+          this.time + 0.14,
+          'tomcat',
+          'none'
+        );
+      }
+
+      // 5b. Active Yarn Shield / Magnet aura around Cat
+      if ((this.hasShield || this.magnetTimer > 0) && this.state === 'playing') {
+        ctx.save();
+        ctx.strokeStyle = this.hasShield ? 'rgba(255, 130, 200, 0.78)' : 'rgba(102, 247, 255, 0.65)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(this.cat.x + this.cat.w * 0.5, this.cat.y + this.cat.h * 0.5, 34 + Math.sin(this.time * 7) * 2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       if (this.sprites && typeof this.sprites.drawCat === 'function') {
         this.sprites.drawCat(
           ctx,
@@ -1243,11 +1648,31 @@
           this.cat.w,
           this.cat.h,
           catState,
-          this.time
+          this.time,
+          this.catSkin,
+          this.catAccessory
         );
       } else {
         ctx.fillStyle = '#ff9f43';
         ctx.fillRect(Math.round(this.cat.x), Math.round(this.cat.y), this.cat.w, this.cat.h);
+      }
+
+      // 5c. Cute subtle pixel speech bubble above cat
+      if (this.speechBubble.timer > 0 && this.speechBubble.text && this.state === 'playing') {
+        ctx.save();
+        var bx = Math.round(this.cat.x + this.cat.w * 0.5);
+        var by = Math.round(this.cat.y - 24);
+        ctx.font = 'bold 13px Consolas, "Courier New", monospace';
+        var tw = Math.max(44, Math.round(ctx.measureText(this.speechBubble.text).width) + 14);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+        ctx.fillRect(bx - Math.round(tw / 2), by - 14, tw, 20);
+        ctx.strokeStyle = '#1c2345';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx - Math.round(tw / 2), by - 14, tw, 20);
+        ctx.fillStyle = '#181c3a';
+        ctx.textAlign = 'center';
+        ctx.fillText(this.speechBubble.text, bx, by);
+        ctx.restore();
       }
     }
 
@@ -1337,6 +1762,14 @@
       miceCollected: this.miceCollected,
       miceGoal: this.config ? this.config.miceGoal : 5,
       totalMiceCollected: this.totalMiceCollected,
+      lifetimeMice: this.lifetimeMice,
+      combo: this.combo,
+      comboMult: this.getComboMultiplier(),
+      magnetTimer: this.magnetTimer,
+      hasShield: this.hasShield,
+      tomcatActive: this.tomcat.active,
+      catSkin: this.catSkin,
+      catAccessory: this.catAccessory,
       cat: {
         x: Math.round(this.cat.x),
         y: Math.round(this.cat.y),

@@ -442,6 +442,60 @@
       });
     },
 
+    // Cute power-up pickup chime (milk bowl / yarn ball)
+    playPowerup: function () {
+      if (!canPlaySound()) {
+        return;
+      }
+      var notes = [587.33, 739.99, 880.0, 1174.66]; // D5, F#5, A5, D6
+      for (var i = 0; i < notes.length; i++) {
+        playTone({
+          type: 'triangle',
+          freq: notes[i],
+          duration: 0.12,
+          volume: 0.2,
+          attack: 0.005,
+          delay: i * 0.05
+        });
+      }
+    },
+
+    // Warm reunion melody when meeting the Tomcat after Level 5
+    playReunion: function () {
+      if (!canPlaySound()) {
+        return;
+      }
+      var seq = [
+        { f: 523.25, d: 0.00, dur: 0.12 },
+        { f: 659.25, d: 0.12, dur: 0.12 },
+        { f: 783.99, d: 0.24, dur: 0.12 },
+        { f: 1046.5, d: 0.36, dur: 0.18 },
+        { f: 987.77, d: 0.54, dur: 0.12 },
+        { f: 1046.5, d: 0.66, dur: 0.42 }
+      ];
+      for (var i = 0; i < seq.length; i++) {
+        playTone({ type: 'triangle', freq: seq[i].f, duration: seq[i].dur, volume: 0.22, attack: 0.008, delay: seq[i].d });
+        playTone({ type: 'sine', freq: seq[i].f * 0.5, duration: seq[i].dur, volume: 0.14, attack: 0.008, delay: seq[i].d });
+      }
+    },
+
+    // Magical butterfly chime
+    playButterfly: function () {
+      if (!canPlaySound()) {
+        return;
+      }
+      playTone({ type: 'sine', freq: 1174.66, endFreq: 1760, duration: 0.18, volume: 0.2, attack: 0.005 });
+      playTone({ type: 'triangle', freq: 1568, endFreq: 2093, duration: 0.22, volume: 0.16, attack: 0.005, delay: 0.06 });
+    },
+
+    // Shield absorb pop
+    playShieldBreak: function () {
+      if (!canPlaySound()) {
+        return;
+      }
+      playTone({ type: 'triangle', freq: 520, endFreq: 220, duration: 0.16, volume: 0.22, attack: 0.004 });
+    },
+
     // Cute squeaky coin/pickup arpeggio
     playMouse: function () {
       if (!canPlaySound()) {
