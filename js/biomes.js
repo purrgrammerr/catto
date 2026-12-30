@@ -1666,6 +1666,10 @@
     BG: true, AR: true, CL: true, ZA: true, AU: true, NZ: true, US: true
   };
 
+  var LANDLOCKED_COUNTRIES = {
+    CZ: true, SK: true, CH: true, AT: true, HU: true, NP: true, SPACE: true
+  };
+
   var LEVELS = COUNTRY_SPECS.map(function (spec, idx) {
     var lvl = idx + 1;
     var renderers = createCountryRenderer(spec);
@@ -1687,6 +1691,7 @@
       lon: spec.lon,
       isMountain: !!spec.isMountain,
       isWineRegion: !!WINE_COUNTRIES[spec.code],
+      isCoastal: !LANDLOCKED_COUNTRIES[spec.code],
       miceGoal: miceGoal,
       speed: speed,
       spawnIntervalMin: spawnMin,
@@ -1719,6 +1724,7 @@
         lon: base.lon,
         isMountain: base.isMountain,
         isWineRegion: !!base.isWineRegion,
+        isCoastal: !!base.isCoastal,
         miceGoal: base.miceGoal,
         speed: base.speed,
         spawnIntervalMin: base.spawnIntervalMin,
@@ -1753,6 +1759,7 @@
       lon: tmpl.lon,
       isMountain: tmpl.isMountain,
       isWineRegion: !!tmpl.isWineRegion,
+      isCoastal: !!tmpl.isCoastal,
       miceGoal: 68,
       speed: Math.min(485, 465 + extra * 4),
       spawnIntervalMin: 0.88,

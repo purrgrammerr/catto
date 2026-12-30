@@ -159,15 +159,21 @@
     this.undergroundTimer = 0;
     this.undergroundStyle = 'tunnel';
     this.skiTimer = 0;
-    this.skiSpawnTimer = randRange(11.0, 16.0);
+    this.skiSpawnTimer = randRange(14.0, 22.0);
     this.skiObstacleTimer = 0.8;
     this.skiSteerUp = false;
     this.skiSteerDown = false;
     this.skiTargetY = 240;
     this.balloonTimer = 0;
-    this.balloonSpawnTimer = randRange(11.0, 15.0);
+    this.balloonSpawnTimer = randRange(14.0, 22.0);
     this.balloonObstacleTimer = 0.9;
     this.balloonTargetY = 220;
+    this.surfTimer = 0;
+    this.surfSpawnTimer = randRange(14.0, 22.0);
+    this.surfObstacleTimer = 0.9;
+    this.surfTargetY = 240;
+    this.easterEggCooldown = 0;
+    this.nextEasterEggHigh = true;
     this.reunion = { active: false, timer: 0, duration: 4.2, approachDuration: 2.35, startHouseX: 0, houseX: 0, tomcatX: 0, bonusAwarded: false };
     this.lastObstacleWasAerial = false;
 
@@ -210,6 +216,8 @@
     this.skiObstacles = [];
     this.balloonItems = [];
     this.balloonObstacles = [];
+    this.surfItems = [];
+    this.surfObstacles = [];
     this.powerups = [];
     this.butterflies = [];
     this.particles = [];
@@ -324,6 +332,8 @@
     this.skiObstacles = [];
     this.balloonItems = [];
     this.balloonObstacles = [];
+    this.surfItems = [];
+    this.surfObstacles = [];
     this.powerups = [];
     this.butterflies = [];
     this.particles = [];
@@ -344,15 +354,21 @@
     this.undergroundTimer = 0;
     this.undergroundStyle = 'tunnel';
     this.skiTimer = 0;
-    this.skiSpawnTimer = randRange(11.0, 16.0);
+    this.skiSpawnTimer = randRange(14.0, 22.0);
     this.skiObstacleTimer = 0.8;
     this.skiSteerUp = false;
     this.skiSteerDown = false;
     this.skiTargetY = 240;
     this.balloonTimer = 0;
-    this.balloonSpawnTimer = randRange(11.0, 15.0);
+    this.balloonSpawnTimer = randRange(14.0, 22.0);
     this.balloonObstacleTimer = 0.9;
     this.balloonTargetY = 220;
+    this.surfTimer = 0;
+    this.surfSpawnTimer = randRange(14.0, 22.0);
+    this.surfObstacleTimer = 0.9;
+    this.surfTargetY = 240;
+    this.easterEggCooldown = 0;
+    this.nextEasterEggHigh = true;
     this.reunion = { active: false, timer: 0, duration: 2.6, houseX: 0, tomcatX: 0, bonusAwarded: false };
     this.lastObstacleWasAerial = false;
     this.syncAppearanceFromMeta();
@@ -446,6 +462,12 @@
       return;
     }
 
+    if (this.surfTimer > 0) {
+      this.skiSteerUp = true;
+      this.surfTargetY = Math.max(85, this.cat.y - 52);
+      return;
+    }
+
     this.cat.jumpHeld = true;
     this.cat.jumpBufferTimer = this.JUMP_BUFFER_TIME;
     this.tryExecuteJump();
@@ -454,7 +476,7 @@
   GameEngine.prototype.releaseJump = function () {
     this.skiSteerUp = false;
     this.cat.jumpHeld = false;
-    if (this.state === 'playing' && this.skiTimer <= 0 && this.balloonTimer <= 0 && this.cat.vy < -280) {
+    if (this.state === 'playing' && this.skiTimer <= 0 && this.balloonTimer <= 0 && this.surfTimer <= 0 && this.cat.vy < -280) {
       this.cat.vy *= this.SHORT_HOP_CUT;
     }
   };
@@ -472,6 +494,12 @@
     if (this.balloonTimer > 0) {
       this.skiSteerDown = true;
       this.balloonTargetY = Math.min(this.height - 105 - this.cat.h, this.cat.y + 52);
+      return;
+    }
+
+    if (this.surfTimer > 0) {
+      this.skiSteerDown = true;
+      this.surfTargetY = Math.min(this.height - 95 - this.cat.h, this.cat.y + 52);
       return;
     }
 
@@ -737,6 +765,14 @@
     this.notifyHUD();
   };
 
+  GameEngine.prototype.pickEasterEggY = function (groundY) {
+    var y = this.nextEasterEggHigh
+      ? (groundY - randRange(165, 205))
+      : (groundY - randRange(38, 58));
+    this.nextEasterEggHigh = !this.nextEasterEggHigh;
+    return y;
+  };
+
   GameEngine.prototype.setSkiSteer = function (dir, pressed) {
     if (dir === 'up') {
       this.skiSteerUp = !!pressed;
@@ -744,6 +780,8 @@
         this.skiTargetY = Math.max(90, this.cat.y - 48);
       } else if (pressed && this.balloonTimer > 0) {
         this.balloonTargetY = Math.max(75, this.cat.y - 48);
+      } else if (pressed && this.surfTimer > 0) {
+        this.surfTargetY = Math.max(85, this.cat.y - 48);
       }
     } else if (dir === 'down') {
       this.skiSteerDown = !!pressed;
@@ -751,6 +789,8 @@
         this.skiTargetY = Math.min(this.height - 90 - this.cat.h, this.cat.y + 48);
       } else if (pressed && this.balloonTimer > 0) {
         this.balloonTargetY = Math.min(this.height - 105 - this.cat.h, this.cat.y + 48);
+      } else if (pressed && this.surfTimer > 0) {
+        this.surfTargetY = Math.min(this.height - 95 - this.cat.h, this.cat.y + 48);
       }
     }
   };
@@ -810,7 +850,8 @@
     this.skiObstacles = [];
     this.skiSteerUp = false;
     this.skiSteerDown = false;
-    this.skiSpawnTimer = randRange(13.0, 18.0);
+    this.skiSpawnTimer = randRange(23.0, 33.0);
+    this.easterEggCooldown = 16.0;
 
     var groundY = this.getGroundY();
     this.cat.y = groundY - this.cat.h;
@@ -836,7 +877,7 @@
     // STRICT: Ski collectible ONLY spawns in mountain countries!
     if (!this.config || this.config.isMountain !== true) return;
     var groundY = this.getGroundY();
-    var y = groundY - randRange(58, 124);
+    var y = this.pickEasterEggY(groundY);
     this.skiItems.push({
       x: this.width + 65,
       y: y,
@@ -845,7 +886,8 @@
       h: 34,
       phase: Math.random() * Math.PI * 2
     });
-    this.skiSpawnTimer = randRange(11.0, 16.0);
+    this.skiSpawnTimer = randRange(23.0, 33.0);
+    this.easterEggCooldown = 16.0;
   };
 
   GameEngine.prototype.updateSkiItems = function (dt, speed) {
@@ -1056,7 +1098,8 @@
     this.balloonObstacles = [];
     this.skiSteerUp = false;
     this.skiSteerDown = false;
-    this.balloonSpawnTimer = randRange(12.0, 16.0);
+    this.balloonSpawnTimer = randRange(23.0, 33.0);
+    this.easterEggCooldown = 16.0;
 
     var groundY = this.getGroundY();
     this.cat.y = groundY - this.cat.h;
@@ -1082,7 +1125,7 @@
     // STRICT: Hot Air Balloon collectible ONLY spawns in Turkey ('TR')!
     if (!this.config || this.config.countryCode !== 'TR') return;
     var groundY = this.getGroundY();
-    var y = groundY - randRange(78, 140);
+    var y = this.pickEasterEggY(groundY);
     this.balloonItems.push({
       x: this.width + 65,
       y: y,
@@ -1091,7 +1134,8 @@
       h: 48,
       phase: Math.random() * Math.PI * 2
     });
-    this.balloonSpawnTimer = randRange(11.0, 15.0);
+    this.balloonSpawnTimer = randRange(23.0, 33.0);
+    this.easterEggCooldown = 16.0;
   };
 
   GameEngine.prototype.updateBalloonItems = function (dt, speed) {
@@ -1235,6 +1279,259 @@
     this.balloonTimer = Math.max(0, this.balloonTimer - dt);
     if (this.balloonTimer === 0) {
       this.exitBalloonMode();
+      return;
+    }
+
+    this.notifyHUD();
+  };
+
+  // --- Coastal Ocean Surfing Easter Egg (STRICT: isCoastal === true ONLY) ---
+
+  GameEngine.prototype.triggerSurfMode = function () {
+    if (this.state !== 'playing' || this.reunion.active) return;
+    this.enterSurfMode();
+  };
+
+  GameEngine.prototype.enterSurfMode = function () {
+    if (this.state !== 'playing' || this.reunion.active || this.surfTimer > 0) return;
+
+    this.surfTimer = 12.0;
+    this.skiTimer = 0;
+    this.balloonTimer = 0;
+    this.undergroundTimer = 0;
+    this.butterflyCarryTimer = 0;
+    this.obstacles = [];
+    this.platforms = [];
+    this.bouncePads = [];
+    this.burrows = [];
+    this.butterflies = [];
+    this.skiItems = [];
+    this.skiObstacles = [];
+    this.balloonItems = [];
+    this.balloonObstacles = [];
+    this.surfItems = [];
+    this.surfObstacles = [];
+
+    this.cat.y = Math.round(this.height * 0.48);
+    this.surfTargetY = this.cat.y;
+    this.cat.vy = 0;
+    this.cat.onGround = false;
+    this.cat.onPlatform = null;
+    this.cat.jumpsUsed = 0;
+    this.cat.invulnTimer = Math.max(this.cat.invulnTimer, 1.1);
+    this.skiSteerUp = false;
+    this.skiSteerDown = false;
+    this.surfObstacleTimer = 0.9;
+    this.mouseTimer = 0.65;
+
+    if (this.tomcat.active) {
+      this.tomcat.y = this.cat.y;
+      this.catTrail = [];
+    }
+
+    this.showLevelBanner(this.level, 'TAJNÉ SURFOVÁNÍ! 🏄', 'Kličkuj mezi vlnami šipkami ↑ / ↓!', 2.0);
+    this.showSpeech('Surfuji! 🏄', 1.3);
+    this.spawnSparkles(this.cat.x + 28, this.cat.y + 24, 18, '#66f7ff');
+    if (this.audio) {
+      if (typeof this.audio.playBounce === 'function') {
+        this.audio.playBounce();
+      } else {
+        this.audio.playLevelUp();
+      }
+    }
+    this.notifyHUD();
+  };
+
+  GameEngine.prototype.exitSurfMode = function () {
+    this.surfTimer = 0;
+    this.surfObstacles = [];
+    this.skiSteerUp = false;
+    this.skiSteerDown = false;
+    this.surfSpawnTimer = randRange(23.0, 33.0);
+    this.easterEggCooldown = 16.0;
+
+    var groundY = this.getGroundY();
+    this.cat.y = groundY - this.cat.h;
+    this.cat.vy = -320;
+    this.cat.onGround = false;
+    this.cat.onPlatform = null;
+    this.cat.jumpsUsed = 1;
+    this.cat.invulnTimer = Math.max(this.cat.invulnTimer, 1.6);
+    this.obstacles = [];
+    this.obstacleTimer = 1.8;
+
+    this.score += 150;
+    this.checkBestScore();
+    this.spawnConfetti(24);
+    this.addFloatingText(this.cat.x + 30, this.cat.y - 18, '+150 ★ SKVĚLÁ VLNA!', '#66f7ff', 1.45);
+    if (this.audio) {
+      this.audio.playLevelUp();
+    }
+    this.notifyHUD();
+  };
+
+  GameEngine.prototype.spawnSurfItem = function () {
+    // STRICT: Surfboard collectible ONLY spawns in coastal countries!
+    if (!this.config || this.config.isCoastal !== true) return;
+    var groundY = this.getGroundY();
+    var y = this.pickEasterEggY(groundY);
+    this.surfItems.push({
+      x: this.width + 65,
+      y: y,
+      baseY: y,
+      w: 44,
+      h: 28,
+      phase: Math.random() * Math.PI * 2
+    });
+    this.surfSpawnTimer = randRange(23.0, 33.0);
+    this.easterEggCooldown = 16.0;
+  };
+
+  GameEngine.prototype.updateSurfItems = function (dt, speed) {
+    var catBox = { x: this.cat.x - 4, y: this.cat.y - 4, w: this.cat.w + 8, h: this.cat.h + 8 };
+    for (var i = this.surfItems.length - 1; i >= 0; i--) {
+      var sf = this.surfItems[i];
+      sf.x -= speed * dt;
+      sf.y = sf.baseY + Math.sin(this.time * 4.2 + sf.phase) * 6;
+      if (sf.x + sf.w < -60) {
+        this.surfItems.splice(i, 1);
+        continue;
+      }
+      if (this.rectsOverlap(catBox, sf)) {
+        this.surfItems.splice(i, 1);
+        this.enterSurfMode();
+        return;
+      }
+    }
+  };
+
+  GameEngine.prototype.spawnSurfObstacle = function () {
+    var types = ['shark_fin', 'reef_rock', 'jellyfish'];
+    var type = pickRandom(types) || 'shark_fin';
+    var w = type === 'reef_rock' ? 50 : (type === 'shark_fin' ? 46 : 38);
+    var h = type === 'jellyfish' ? 44 : 38;
+    var minY = 92;
+    var maxY = this.height - 96 - h;
+    var laneY = randRange(minY, maxY);
+
+    this.surfObstacles.push({
+      type: type,
+      x: this.width + 50,
+      y: laneY,
+      w: w,
+      h: h
+    });
+
+    // Safe-lane bonus mouse!
+    if (Math.random() < 0.75) {
+      var safeY = laneY > this.height * 0.5 ? randRange(96, laneY - 64) : randRange(laneY + h + 30, this.height - 115);
+      if (safeY >= 90 && safeY <= this.height - 112) {
+        this.spawnSingleMouse(this.width + 92, safeY, Math.random() < 0.25);
+      }
+    }
+
+    this.surfObstacleTimer = randRange(0.8, 1.3);
+  };
+
+  GameEngine.prototype.updateSurfMode = function (dt) {
+    var surfSpeed = Math.max(310, (this.config && this.config.speed ? this.config.speed : 280) * 1.12);
+    this.scrollX += surfSpeed * dt;
+    var feverMult = this.feverTimer > 0 ? 2 : 1;
+    this.score += ((surfSpeed * dt) / 30) * feverMult;
+    this.checkBestScore();
+
+    if (this.cat.invulnTimer > 0) this.cat.invulnTimer = Math.max(0, this.cat.invulnTimer - dt);
+    if (this.cat.hurtAnimTimer > 0) this.cat.hurtAnimTimer = Math.max(0, this.cat.hurtAnimTimer - dt);
+    if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+    if (this.levelBannerTimer > 0) this.levelBannerTimer = Math.max(0, this.levelBannerTimer - dt);
+    if (this.speechBubble.timer > 0) this.speechBubble.timer = Math.max(0, this.speechBubble.timer - dt);
+    if (this.feverTimer > 0) {
+      this.feverTimer = Math.max(0, this.feverTimer - dt);
+      this.feverCharge = (this.feverTimer / this.FEVER_DURATION) * 100;
+    }
+
+    // Smooth Up / Down surfing steering
+    var minY = 85;
+    var maxY = this.height - 95 - this.cat.h;
+    var steerSpeed = 340;
+    if (this.skiSteerUp && !this.skiSteerDown) {
+      this.cat.y -= steerSpeed * dt;
+      this.surfTargetY = this.cat.y;
+    } else if (this.skiSteerDown && !this.skiSteerUp) {
+      this.cat.y += steerSpeed * dt;
+      this.surfTargetY = this.cat.y;
+    } else {
+      this.cat.y += (this.surfTargetY - this.cat.y) * Math.min(1, dt * 10);
+    }
+    if (this.cat.y < minY) { this.cat.y = minY; this.surfTargetY = minY; }
+    if (this.cat.y > maxY) { this.cat.y = maxY; this.surfTargetY = maxY; }
+    this.cat.vy = 0;
+
+    // White sea spray behind surfboard
+    if (Math.random() < 0.7) {
+      this.particles.push({
+        x: this.cat.x + 4,
+        y: this.cat.y + this.cat.h - 2,
+        vx: -surfSpeed * 0.45 + randRange(-25, 10),
+        vy: randRange(-25, 18),
+        size: Math.floor(randRange(3, 6)),
+        color: Math.random() < 0.6 ? '#ffffff' : '#bdf6ff',
+        life: 0.28,
+        maxLife: 0.28,
+        gravity: 35
+      });
+    }
+
+    // Invincible surfing Tomcat mirrors cat Y smoothly
+    if (this.tomcat.active) {
+      this.catTrail.push({ y: this.cat.y, vy: 0, onGround: true });
+      if (this.catTrail.length > 10) {
+        var s = this.catTrail.shift();
+        this.tomcat.y = s.y;
+      }
+      this.tomcat.x = this.cat.x - 62;
+    }
+
+    // Spawn & update red-outlined ocean obstacles
+    this.surfObstacleTimer -= dt;
+    if (this.surfObstacleTimer <= 0) {
+      this.spawnSurfObstacle();
+    }
+
+    var catBox = this.getCatHitbox();
+    for (var i = this.surfObstacles.length - 1; i >= 0; i--) {
+      var o = this.surfObstacles[i];
+      o.x -= surfSpeed * dt;
+      if (o.x + o.w < -70) {
+        this.surfObstacles.splice(i, 1);
+        continue;
+      }
+      var ox = o.w * 0.2;
+      var oy = o.h * 0.2;
+      var oBox = { x: o.x + ox, y: o.y + oy, w: o.w - ox * 2, h: o.h - oy * 2 };
+      if (this.rectsOverlap(catBox, oBox)) {
+        if (this.feverTimer > 0) {
+          this.score += 25;
+          this.checkBestScore();
+          this.spawnSparkles(o.x + o.w * 0.5, o.y + o.h * 0.5, 14, '#ffd95a');
+          this.addFloatingText(o.x + o.w * 0.5, o.y - 8, '+25 RUSH!', '#ffd95a', 0.9);
+          this.surfObstacles.splice(i, 1);
+          continue;
+        }
+        if (this.cat.invulnTimer <= 0) {
+          this.handlePlayerHit();
+          if (this.state === 'gameover') return;
+        }
+      }
+    }
+
+    this.updateMice(dt, surfSpeed);
+    this.updateParticles(dt);
+    this.updateFloatingTexts(dt);
+
+    this.surfTimer = Math.max(0, this.surfTimer - dt);
+    if (this.surfTimer === 0) {
+      this.exitSurfMode();
       return;
     }
 
@@ -1471,6 +1768,16 @@
       return;
     }
 
+    // Secret Coastal Ocean Surfing Easter Egg update
+    if (this.surfTimer > 0) {
+      this.updateSurfMode(dt);
+      return;
+    }
+
+    if (this.easterEggCooldown > 0) {
+      this.easterEggCooldown = Math.max(0, this.easterEggCooldown - dt);
+    }
+
     var targetSpeed = this.config.speed || 235;
     this.currentSpeed += (targetSpeed - this.currentSpeed) * Math.min(1, dt * 3.5);
     var speed = this.currentSpeed;
@@ -1690,19 +1997,30 @@
         this.spawnButterfly();
       }
 
-      // STRICT: Secret Ski collectible ONLY spawns in mountain countries!
-      if (this.config && this.config.isMountain === true) {
-        this.skiSpawnTimer -= dt;
-        if (this.skiSpawnTimer <= 0) {
-          this.spawnSkiItem();
+      // Shared cooldown ensures Easter eggs stay rare and never crowd each other
+      if (this.easterEggCooldown <= 0) {
+        // STRICT: Secret Ski collectible ONLY spawns in mountain countries!
+        if (this.config && this.config.isMountain === true) {
+          this.skiSpawnTimer -= dt;
+          if (this.skiSpawnTimer <= 0) {
+            this.spawnSkiItem();
+          }
         }
-      }
 
-      // STRICT: Secret Hot Air Balloon collectible ONLY spawns in Turkey ('TR')!
-      if (this.config && this.config.countryCode === 'TR') {
-        this.balloonSpawnTimer -= dt;
-        if (this.balloonSpawnTimer <= 0) {
-          this.spawnBalloonItem();
+        // STRICT: Secret Hot Air Balloon collectible ONLY spawns in Turkey ('TR')!
+        if (this.easterEggCooldown <= 0 && this.config && this.config.countryCode === 'TR') {
+          this.balloonSpawnTimer -= dt;
+          if (this.balloonSpawnTimer <= 0) {
+            this.spawnBalloonItem();
+          }
+        }
+
+        // STRICT: Secret Surfboard collectible ONLY spawns in coastal countries!
+        if (this.easterEggCooldown <= 0 && this.config && this.config.isCoastal === true) {
+          this.surfSpawnTimer -= dt;
+          if (this.surfSpawnTimer <= 0) {
+            this.spawnSurfItem();
+          }
         }
       }
     }
@@ -1752,6 +2070,7 @@
     this.updateButterflies(dt, speed);
     this.updateSkiItems(dt, speed);
     this.updateBalloonItems(dt, speed);
+    this.updateSurfItems(dt, speed);
 
     // Update particles & floating texts
     this.updateParticles(dt);
@@ -2772,6 +3091,63 @@
       return;
     }
 
+    // 0c. Special Secret Coastal Ocean Surfing Easter Egg Scene!
+    if (this.surfTimer > 0) {
+      if (this.sprites && typeof this.sprites.drawSurfOceanScene === 'function') {
+        this.sprites.drawSurfOceanScene(ctx, w, h, this.scrollX, this.time);
+      } else {
+        ctx.fillStyle = '#3dc2ec';
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      for (var sfmIdx = 0; sfmIdx < this.mice.length; sfmIdx++) {
+        var sfm = this.mice[sfmIdx];
+        if (this.sprites && typeof this.sprites.drawMouse === 'function') {
+          this.sprites.drawMouse(ctx, Math.round(sfm.x), Math.round(sfm.y), sfm.w, sfm.h, sfm.isGolden, this.time);
+        }
+      }
+
+      for (var sfoIdx = 0; sfoIdx < this.surfObstacles.length; sfoIdx++) {
+        var sfo = this.surfObstacles[sfoIdx];
+        if (this.sprites && typeof this.sprites.drawSurfObstacle === 'function') {
+          this.sprites.drawSurfObstacle(ctx, Math.round(sfo.x), Math.round(sfo.y), sfo.w, sfo.h, sfo.type, this.time);
+        }
+      }
+
+      var showSurfCat = !(this.cat.invulnTimer > 0 && Math.floor(this.cat.invulnTimer * 14) % 2 !== 0);
+      if (this.tomcat.active && this.sprites && typeof this.sprites.drawSurfingCat === 'function') {
+        this.sprites.drawSurfingCat(ctx, Math.round(this.tomcat.x), Math.round(this.tomcat.y), this.cat.w, this.cat.h, 'tomcat', 'none', this.time + 0.12);
+      }
+      if (showSurfCat && this.sprites && typeof this.sprites.drawSurfingCat === 'function') {
+        this.sprites.drawSurfingCat(ctx, Math.round(this.cat.x), Math.round(this.cat.y), this.cat.w, this.cat.h, this.catSkin, this.catAccessory, this.time);
+      }
+
+      for (var sp3 = 0; sp3 < this.particles.length; sp3++) {
+        var p3 = this.particles[sp3];
+        ctx.globalAlpha = Math.max(0, Math.min(1, p3.life / p3.maxLife));
+        ctx.fillStyle = p3.color;
+        ctx.fillRect(Math.round(p3.x), Math.round(p3.y), p3.size, p3.size);
+      }
+      ctx.globalAlpha = 1;
+      ctx.font = 'bold 18px Consolas, "Courier New", monospace';
+      ctx.textAlign = 'center';
+      for (var sf3 = 0; sf3 < this.floatingTexts.length; sf3++) {
+        var ft3 = this.floatingTexts[sf3];
+        ctx.globalAlpha = Math.max(0, Math.min(1, ft3.life / ft3.maxLife));
+        ctx.fillStyle = '#090b1a';
+        ctx.fillText(ft3.text, Math.round(ft3.x) + 2, Math.round(ft3.y) + 2);
+        ctx.fillStyle = ft3.color;
+        ctx.fillText(ft3.text, Math.round(ft3.x), Math.round(ft3.y));
+      }
+      ctx.globalAlpha = 1;
+      ctx.textAlign = 'left';
+      if (this.levelBannerTimer > 0 && this.state === 'playing') {
+        this.renderLevelBanner(ctx);
+      }
+      ctx.restore();
+      return;
+    }
+
     // 1 & 2. Biome background + ground with natural horizontal world-seam wipe (OR cozy Underground Tunnel / Wine Cellar!)
     if (this.undergroundTimer > 0 && this.sprites && typeof this.sprites.drawUndergroundScene === 'function') {
       if (this.undergroundStyle === 'wine' && typeof this.sprites.drawWineCellarScene === 'function') {
@@ -2940,6 +3316,12 @@
       var bl = this.balloonItems[blIdx];
       if (this.sprites && typeof this.sprites.drawBalloonItem === 'function') {
         this.sprites.drawBalloonItem(ctx, Math.round(bl.x), Math.round(bl.y), bl.w, bl.h, this.time);
+      }
+    }
+    for (var sfIdx = 0; sfIdx < this.surfItems.length; sfIdx++) {
+      var sfi = this.surfItems[sfIdx];
+      if (this.sprites && typeof this.sprites.drawSurfItem === 'function') {
+        this.sprites.drawSurfItem(ctx, Math.round(sfi.x), Math.round(sfi.y), sfi.w, sfi.h, this.time);
       }
     }
 
@@ -3215,10 +3597,13 @@
       undergroundStyle: this.undergroundStyle,
       undergroundTimer: this.undergroundTimer,
       isWineRegion: !!(this.config && this.config.isWineRegion),
+      isCoastal: !!(this.config && this.config.isCoastal),
       skiActive: this.skiTimer > 0,
       skiTimer: this.skiTimer,
       balloonActive: this.balloonTimer > 0,
       balloonTimer: this.balloonTimer,
+      surfActive: this.surfTimer > 0,
+      surfTimer: this.surfTimer,
       butterflyCarryActive: this.butterflyCarryTimer > 0,
       catSkin: this.catSkin,
       catAccessory: this.catAccessory,

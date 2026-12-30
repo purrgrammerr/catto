@@ -1569,23 +1569,47 @@
     '.KK....KK....KK.'
   ];
 
-  function drawSkiItem(ctx, x, y, w, h, animTime) {
+  function drawRainbowEasterEgg(ctx, sprite, x, y, w, h, animTime) {
     var t = animTime || 0;
-    var sprite = buildOutlinedSpriteCanvas('ski_item_out', SKI_ITEM_MATRIX, SKI_ITEM_PALETTE, '#d9f8ff');
-    var padX = Math.max(1, Math.round(w / 16));
-    var padY = Math.max(1, Math.round(h / 13));
-    drawCached(ctx, sprite, x - padX, y - padY, w + padX * 2, h + padY * 2);
+    var hue = Math.floor((t * 160) % 360);
 
-    // 2 tiny frosty sparkle pixels
+    // Animated rainbow silhouette glow (NO bubble circle!)
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.shadowColor = 'hsl(' + hue + ', 100%, 60%)';
+    ctx.shadowBlur = 12;
+    ctx.drawImage(sprite, Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    ctx.restore();
+
+    // 4 tiny animated rainbow sparkle pixels orbiting tightly around the collectible
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     var px = Math.max(2, Math.round(w / 14));
-    var phase = Math.floor(t * 6) % 2;
-    ctx.fillStyle = phase === 0 ? '#ffffff' : '#7af7ff';
-    ctx.fillRect(Math.round(x + w * 0.10), Math.round(y + h * 0.08), px, px);
-    ctx.fillStyle = phase === 1 ? '#ffffff' : '#7af7ff';
-    ctx.fillRect(Math.round(x + w * 0.88), Math.round(y + h * 0.12), px, px);
+    var cx = x + w * 0.5;
+    var cy = y + h * 0.5;
+    var rx = w * 0.54;
+    var ry = h * 0.54;
+    for (var i = 0; i < 4; i++) {
+      var ang = t * 3.2 + i * (Math.PI / 2);
+      var sx = Math.round(cx + Math.cos(ang) * rx - px * 0.5);
+      var sy = Math.round(cy + Math.sin(ang) * ry - px * 0.5);
+      var shue = (hue + i * 90) % 360;
+      ctx.fillStyle = 'hsl(' + shue + ', 100%, 68%)';
+      ctx.fillRect(sx, sy, px, px);
+      if (i % 2 === 0) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(sx, sy, Math.max(1, px - 1), Math.max(1, px - 1));
+      }
+    }
     ctx.restore();
+  }
+
+  function drawSkiItem(ctx, x, y, w, h, animTime) {
+    var t = animTime || 0;
+    var sprite = buildOutlinedSpriteCanvas('ski_item_out', SKI_ITEM_MATRIX, SKI_ITEM_PALETTE, '#ffffff');
+    var padX = Math.max(1, Math.round(w / 16));
+    var padY = Math.max(1, Math.round(h / 13));
+    drawRainbowEasterEgg(ctx, sprite, x - padX, y - padY, w + padX * 2, h + padY * 2, t);
   }
 
   function drawSkiingCat(ctx, x, y, w, h, skin, accessory, animTime) {
@@ -2109,21 +2133,10 @@
 
   function drawBalloonItem(ctx, x, y, w, h, animTime) {
     var t = animTime || 0;
-    var sprite = buildOutlinedSpriteCanvas('balloon_item_gold', BALLOON_ITEM_MATRIX, BALLOON_ITEM_PALETTE, '#fff08a');
+    var sprite = buildOutlinedSpriteCanvas('balloon_item_gold', BALLOON_ITEM_MATRIX, BALLOON_ITEM_PALETTE, '#ffffff');
     var padX = Math.max(1, Math.round(w / 14));
     var padY = Math.max(1, Math.round(h / 15));
-    drawCached(ctx, sprite, x - padX, y - padY, w + padX * 2, h + padY * 2);
-
-    // 2 tiny warm-gold sparkle pixels
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    var px = Math.max(2, Math.round(w / 14));
-    var phase = Math.floor(t * 6) % 2;
-    ctx.fillStyle = phase === 0 ? '#ffffff' : '#ffe066';
-    ctx.fillRect(Math.round(x + w * 0.08), Math.round(y + h * 0.08), px, px);
-    ctx.fillStyle = phase === 1 ? '#ffffff' : '#ffe066';
-    ctx.fillRect(Math.round(x + w * 0.88), Math.round(y + h * 0.14), px, px);
-    ctx.restore();
+    drawRainbowEasterEgg(ctx, sprite, x - padX, y - padY, w + padX * 2, h + padY * 2, t);
   }
 
   function drawBalloonCat(ctx, x, y, w, h, skin, accessory, animTime, hasTomcat) {
@@ -2354,6 +2367,226 @@
     drawCached(ctx, sprite, x - padX, y - padY, w + padX * 2, h + padY * 2);
   }
 
+  // =========================================================================
+  // COASTAL SURF EASTER EGG SPRITES (Surfboard, Surfing Cat, Ocean, Hazards)
+  // =========================================================================
+  var SURF_ITEM_PALETTE = {
+    'K': '#14223d', 'T': '#20e3d6', 'L': '#9efcf4', 'Y': '#ffd93d', 'C': '#ff5e78', 'W': '#ffffff'
+  };
+
+  var SURF_ITEM_MATRIX = [
+    '.....KKKK.....',
+    '....KLLTTK....',
+    '...KLTYYTCK...',
+    '..KLTWYYCCKK..',
+    '..KTTWYYCCCK..',
+    '..KTTTYYCCCK..',
+    '..KTTTYYCCCK..',
+    '..KTTTYYCCCK..',
+    '..KTTTYYCCCK..',
+    '...KTTYYCCK...',
+    '...KTTYYCCK...',
+    '....KTYCCK....',
+    '....KTTTTK....',
+    '.....KKKK.....'
+  ];
+
+  function drawSurfItem(ctx, x, y, w, h, animTime) {
+    var t = animTime || 0;
+    var sprite = buildOutlinedSpriteCanvas('surf_item_out', SURF_ITEM_MATRIX, SURF_ITEM_PALETTE, '#ffffff');
+    var padX = Math.max(1, Math.round(w / 14));
+    var padY = Math.max(1, Math.round(h / 14));
+    drawRainbowEasterEgg(ctx, sprite, x - padX, y - padY, w + padX * 2, h + padY * 2, t);
+  }
+
+  function drawSurfingCat(ctx, x, y, w, h, skin, accessory, animTime) {
+    var t = animTime || 0;
+    var px = Math.max(2, Math.round(w / 20));
+    var bob = Math.round(Math.sin(t * 7) * (px * 0.6));
+
+    // Frothy white sea-spray pixels trailing behind the surfboard
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    var boardY = Math.round(y + h - px * 2.4) + bob;
+    for (var i = 0; i < 5; i++) {
+      var phase = (t * 8 + i * 0.2) % 1;
+      var sx = Math.round(x - phase * px * 11);
+      var sy = Math.round(boardY + px - Math.sin(phase * Math.PI) * px * 3.2 + (i % 2) * px);
+      var alpha = (1 - phase) * 0.88;
+      ctx.fillStyle = (i % 2 === 0)
+        ? 'rgba(255, 255, 255, ' + alpha.toFixed(3) + ')'
+        : 'rgba(150, 245, 255, ' + alpha.toFixed(3) + ')';
+      ctx.fillRect(sx, sy, px + 1, px);
+    }
+
+    // Colorful pixel surfboard beneath the cat's paws
+    ctx.fillStyle = 'rgba(10, 48, 86, 0.32)';
+    ctx.fillRect(Math.round(x - px), boardY + px * 2, Math.round(w + px * 5), px * 2);
+
+    ctx.fillStyle = '#14223d';
+    ctx.fillRect(Math.round(x - px * 2), boardY - 1, Math.round(w + px * 6), px * 2 + 2);
+    ctx.fillStyle = '#20e3d6';
+    ctx.fillRect(Math.round(x - px), boardY, Math.round(w + px * 4), px * 2);
+    ctx.fillStyle = '#ffd93d';
+    ctx.fillRect(Math.round(x + px * 2), boardY, Math.round(w - px * 2), px);
+    ctx.fillStyle = '#ff5e78';
+    ctx.fillRect(Math.round(x + w * 0.55), boardY, px * 5, px * 2);
+    // Pointed white surfboard nose
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(Math.round(x + w + px * 2.5), boardY, px * 2, px);
+    ctx.restore();
+
+    // Cat balanced happily on the surfboard
+    drawCat(ctx, x, y - Math.round(px * 1.6) + bob, w, h, 'idle', t, skin, accessory);
+  }
+
+  function drawSurfOceanScene(ctx, w, h, scrollX, time) {
+    var t = time || 0;
+    var posMod = function (v, m) { return ((v % m) + m) % m; };
+    var skyH = 84;
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+
+    // Sunny coastal tropical sky strip at top
+    var skyGrad = ctx.createLinearGradient(0, 0, 0, skyH);
+    skyGrad.addColorStop(0, '#1e90ff');
+    skyGrad.addColorStop(0.65, '#6ed8ff');
+    skyGrad.addColorStop(1, '#c8f7ff');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, w, skyH);
+
+    // Bright coastal sun
+    var sunX = Math.floor(w * 0.82);
+    ctx.fillStyle = 'rgba(255, 240, 140, 0.30)';
+    ctx.fillRect(sunX - 24, 8, 48, 48);
+    ctx.fillStyle = '#ffe55c';
+    ctx.fillRect(sunX - 15, 16, 30, 30);
+    ctx.fillStyle = '#fff9c4';
+    ctx.fillRect(sunX - 9, 22, 18, 18);
+
+    // Calm white coastal clouds
+    var cloudSpan = w + 220;
+    for (var c = 0; c < 4; c++) {
+      var cx = cloudSpan - posMod(scrollX * 0.10 + t * 8 + c * 260, cloudSpan) - 90;
+      var cy = 14 + (c % 2) * 20;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.floor(cx + 8), cy, 40, 10);
+      ctx.fillRect(Math.floor(cx), cy + 8, 56, 10);
+    }
+
+    // Sparkling turquoise & deep-blue ocean gradient
+    var oceanGrad = ctx.createLinearGradient(0, skyH, 0, h);
+    oceanGrad.addColorStop(0, '#00a8cc');
+    oceanGrad.addColorStop(0.45, '#0082b3');
+    oceanGrad.addColorStop(1, '#005689');
+    ctx.fillStyle = oceanGrad;
+    ctx.fillRect(0, skyH, w, h - skyH);
+
+    // Bright horizon shimmer line
+    ctx.fillStyle = '#7ef7ff';
+    ctx.fillRect(0, skyH, w, 4);
+
+    // Smooth scrolling ocean wave bands & crisp white foam wave crests (ZERO flicker)
+    var wavePeriod = 120;
+    for (var lane = 0; lane < 7; lane++) {
+      var speed = 0.72 + lane * 0.08;
+      var wOff = posMod(scrollX * speed, wavePeriod);
+      var wy = skyH + 34 + lane * 62;
+      if (wy > h - 18) break;
+      for (var wx = -wOff + (lane % 2) * 52; wx < w + wavePeriod; wx += wavePeriod) {
+        var iwx = Math.floor(wx);
+        var bob = Math.floor(Math.sin(t * 2.4 + lane) * 3);
+        ctx.fillStyle = 'rgba(126, 247, 255, 0.28)';
+        ctx.fillRect(iwx, wy + bob, 48, 4);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+        ctx.fillRect(iwx + 6, wy - 3 + bob, 22, 3);
+        ctx.fillRect(iwx + 32, wy - 2 + bob, 10, 3);
+      }
+    }
+
+    ctx.restore();
+  }
+
+  var SURF_OBSTACLE_DATA = {
+    shark_fin: {
+      palette: {
+        'K': '#141e2e', 'G': '#6f7e94', 'L': '#a6b4c9', 'D': '#434f61', 'W': '#ffffff', 'C': '#8ce8ff'
+      },
+      frames: [[
+        '.......KK.....',
+        '......KLK.....',
+        '.....KLLGK....',
+        '....KLLGGGK...',
+        '...KLGGGGDK...',
+        '..KLGGGGDDK...',
+        '..KGGGGGDDK...',
+        '.KGGGGGGDDDK..',
+        'KCCWWGGGGWWCK.',
+        'WWWWWWWWWWWWWW'
+      ]]
+    },
+    reef_rock: {
+      palette: {
+        'K': '#1b2130', 'G': '#636c82', 'L': '#949eb8', 'D': '#3d4454', 'C': '#48d1cc', 'W': '#ffffff'
+      },
+      frames: [[
+        '.....KKKK.....',
+        '...KKLLLLKK...',
+        '..KLLGGGGGLK..',
+        '.KLGGGCGGGGDK.',
+        'KLLGGCCGGGDDDK',
+        'KGGGGGGGGDDDDK',
+        'KDDDDDDDDDDDDK',
+        'CWWDDDDDDDDWWC',
+        'WWWWWWWWWWWWWW'
+      ]]
+    },
+    jellyfish: {
+      palette: {
+        'K': '#240b38', 'P': '#b347ff', 'L': '#e2a8ff', 'W': '#ffffff', 'D': '#7018b5', 'C': '#ff77cc'
+      },
+      frames: [
+        [
+          '...KKKKKK...',
+          '.KKLLLLLLKK.',
+          'KLLWWPPPPPPK',
+          'KLLPPPPPPDDK',
+          'KPPPPPPPPDDK',
+          '.KKKKKKKKKK.',
+          '..KC.KP.KC..',
+          '.KC..KP..KC.',
+          '..KC.KP.KC..',
+          '..K..K...K..'
+        ],
+        [
+          '...KKKKKK...',
+          '.KKLLLLLLKK.',
+          'KLLWWPPPPPPK',
+          'KLLPPPPPPDDK',
+          'KPPPPPPPPDDK',
+          '.KKKKKKKKKK.',
+          '.KC..KP..KC.',
+          '..KC.KP.KC..',
+          '.KC..KP..KC.',
+          '.K...K....K.'
+        ]
+      ]
+    }
+  };
+
+  function drawSurfObstacle(ctx, x, y, w, h, type, animTime) {
+    var t = animTime || 0;
+    var keyType = SURF_OBSTACLE_DATA[type] ? type : 'shark_fin';
+    var data = SURF_OBSTACLE_DATA[keyType];
+    var frameIdx = (data.frames.length > 1) ? (Math.floor(t * 5) % data.frames.length) : 0;
+    var mat = data.frames[frameIdx];
+    var sprite = buildRedOutlinedSprite('surf_obs_red_' + keyType + '_' + frameIdx, mat, data.palette);
+    var padX = Math.max(2, Math.round(w / mat[0].length));
+    var padY = Math.max(2, Math.round(h / mat.length));
+    drawCached(ctx, sprite, x - padX, y - padY, w + padX * 2, h + padY * 2);
+  }
+
   window.Catto.Sprites = {
     drawCat: drawCat,
     drawMouse: drawMouse,
@@ -2375,6 +2608,10 @@
     drawBalloonCat: drawBalloonCat,
     drawBalloonSkyScene: drawBalloonSkyScene,
     drawBalloonObstacle: drawBalloonObstacle,
+    drawSurfItem: drawSurfItem,
+    drawSurfingCat: drawSurfingCat,
+    drawSurfOceanScene: drawSurfOceanScene,
+    drawSurfObstacle: drawSurfObstacle,
     renderPreviewDataUrl: renderPreviewDataUrl
   };
 })();
