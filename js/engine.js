@@ -158,6 +158,7 @@
     this.butterflyCarryTargetY = 0;
     this.undergroundTimer = 0;
     this.undergroundStyle = 'tunnel';
+    this.pendingLevelUp = false;
     this.skiTimer = 0;
     this.skiSpawnTimer = randRange(14.0, 22.0);
     this.skiObstacleTimer = 0.8;
@@ -353,6 +354,7 @@
     this.butterflyCarryTimer = 0;
     this.undergroundTimer = 0;
     this.undergroundStyle = 'tunnel';
+    this.pendingLevelUp = false;
     this.skiTimer = 0;
     this.skiSpawnTimer = randRange(14.0, 22.0);
     this.skiObstacleTimer = 0.8;
@@ -794,7 +796,13 @@
     if (this.audio && typeof this.audio.playBounce === 'function') {
       this.audio.playBounce();
     }
-    this.notifyHUD();
+    var goal = (this.config && this.config.miceGoal) ? this.config.miceGoal : 36;
+    if (this.pendingLevelUp || this.miceCollected >= goal) {
+      this.pendingLevelUp = false;
+      this.advanceLevel();
+    } else {
+      this.notifyHUD();
+    }
   };
 
   GameEngine.prototype.pickEasterEggY = function (groundY) {
@@ -2145,24 +2153,30 @@
     var speed = cfg.speed || 270;
     var groundY = this.getGroundY();
 
-    // Ensure fair horizontal spacing from the rightmost obstacle
-    var minGapPx = Math.max(270, speed * 0.74);
+    // Ensure guaranteed jumpable horizontal spacing from the rightmost obstacle
+    var minGapPx = Math.max(340, speed * 1.02);
     var rightmostX = -9999;
     for (var i = 0; i < this.obstacles.length; i++) {
       var o = this.obstacles[i];
       if (o.x + o.w > rightmostX) rightmostX = o.x + o.w;
     }
     var spawnX = Math.max(this.width + 32, rightmostX + minGapPx);
+    var maxObsW = 62;
 
-    // Avoid spawning ground obstacles right on top of a bounce pad or burrow hatch
+    // Strict ±150px safe exclusion zone around EVERY bounce pad
     for (var bp = 0; bp < this.bouncePads.length; bp++) {
-      if (Math.abs(this.bouncePads[bp].x - spawnX) < 85) {
-        spawnX += 105;
+      var pad = this.bouncePads[bp];
+      if (spawnX + maxObsW > pad.x - 150 && spawnX < pad.x + pad.w + 150) {
+        this.obstacleTimer = 0.55;
+        return;
       }
     }
+    // Strict ±175px safe exclusion zone around EVERY burrow / cellar hole
     for (var br = 0; br < this.burrows.length; br++) {
-      if (Math.abs(this.burrows[br].x - spawnX) < 90) {
-        spawnX += 110;
+      var hole = this.burrows[br];
+      if (spawnX + maxObsW > hole.x - 175 && spawnX < hole.x + hole.w + 175) {
+        this.obstacleTimer = 0.55;
+        return;
       }
     }
 
@@ -2236,24 +2250,6 @@
       this.obstacles.push(firstObs);
 
       var totalWidth = gDims.w;
-
-      // Double obstacle cluster (kept narrow enough for a clean single/double jump)
-      if (Math.random() < (cfg.doubleObstacleChance || 0)) {
-        var gType2 = pickRandom(cfg.groundObstacles) || gType;
-        var gDims2 = OBSTACLE_DIMS[gType2] || { w: 44, h: 44, aerial: false };
-        var gapBetween = randRange(4, 10);
-        this.obstacles.push({
-          type: gType2,
-          x: spawnX + gDims.w + gapBetween,
-          y: groundY - gDims2.h,
-          w: gDims2.w,
-          h: gDims2.h,
-          aerial: false,
-          speedMult: 1,
-          nearMissed: false
-        });
-        totalWidth += gapBetween + gDims2.w;
-      }
 
       // Cute arc of 2-3 mice over a ground obstacle!
       if (Math.random() < 0.34) {
@@ -2350,9 +2346,25 @@
   GameEngine.prototype.spawnBurrow = function () {
     var groundY = this.getGroundY();
     var spawnX = this.width + 90;
-    for (var i = 0; i < this.obstacles.length; i++) {
-      if (Math.abs(this.obstacles[i].x - spawnX) < 95) {
-        spawnX += 110;
+    var holeW = 72;
+    var safe = false;
+    var guard = 0;
+    while (!safe && guard < 12) {
+      safe = true;
+      guard++;
+      for (var i = 0; i < this.obstacles.length; i++) {
+        var o = this.obstacles[i];
+        if (spawnX + holeW > o.x - 190 && spawnX < o.x + o.w + 190) {
+          spawnX = o.x + o.w + 195;
+          safe = false;
+        }
+      }
+      for (var j = 0; j < this.bouncePads.length; j++) {
+        var bp = this.bouncePads[j];
+        if (spawnX + holeW > bp.x - 160 && spawnX < bp.x + bp.w + 160) {
+          spawnX = bp.x + bp.w + 165;
+          safe = false;
+        }
       }
     }
     this.burrows.push({
@@ -2876,9 +2888,15 @@
       if (this.audio) this.audio.playMouse();
     }
 
-    var goal = (this.config && this.config.miceGoal) ? this.config.miceGoal : 5;
+    var goal = (this.config && this.config.miceGoal) ? this.config.miceGoal : 36;
     if (this.miceCollected >= goal) {
-      this.advanceLevel();
+      if (this.undergroundTimer > 0) {
+        this.pendingLevelUp = true;
+        this.notifyHUD();
+      } else {
+        this.pendingLevelUp = false;
+        this.advanceLevel();
+      }
     } else {
       this.notifyHUD();
     }
@@ -3657,6 +3675,7 @@
       undergroundActive: this.undergroundTimer > 0,
       undergroundStyle: this.undergroundStyle,
       undergroundTimer: this.undergroundTimer,
+      pendingLevelUp: !!this.pendingLevelUp,
       isWineRegion: !!(this.config && this.config.isWineRegion),
       isCoastal: !!(this.config && this.config.isCoastal),
       skiActive: this.skiTimer > 0,

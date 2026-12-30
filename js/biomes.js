@@ -1680,8 +1680,8 @@
     var spawnMax = Math.max(1.45, Number((2.45 - t50 * 1.00).toFixed(2)));
     var aerialChance = (lvl === 1 || spec.aObs.length === 0) ? 0 : Math.min(0.24, Number((0.05 + ((lvl - 2) / 48) * 0.19).toFixed(3)));
     var doubleChance = (lvl <= 2) ? 0 : Math.min(0.24, Number((0.05 + ((lvl - 3) / 47) * 0.19).toFixed(3)));
-    // Longer scenic travel per country: L1=28, L2=32, L3=36, L4=40, L5=44, smoothly up to 68
-    var miceGoal = (lvl <= 5) ? (28 + (lvl - 1) * 4) : Math.min(68, 44 + (lvl - 5) * 2);
+    // Longer scenic travel per country: L1=36, L2=40, L3=44, L4=48, L5=52, smoothly up to 85
+    var miceGoal = (lvl <= 5) ? (36 + (lvl - 1) * 4) : Math.min(85, 52 + (lvl - 5) * 3);
 
     return {
       level: lvl,
@@ -1761,7 +1761,7 @@
       isMountain: tmpl.isMountain,
       isWineRegion: !!tmpl.isWineRegion,
       isCoastal: !!tmpl.isCoastal,
-      miceGoal: 68,
+      miceGoal: 85,
       speed: Math.min(485, 465 + extra * 4),
       spawnIntervalMin: 0.88,
       spawnIntervalMax: 1.42,
