@@ -11,22 +11,22 @@
   var SKINS = [
     { id: 'ginger', label: 'Zrzka', cost: 0, desc: 'Klasická zrzavá šampionka' },
     { id: 'black', label: 'Černá', cost: 0, desc: 'Tajemná noční kočička' },
-    { id: 'white', label: 'Bílá', cost: 45, desc: 'Sněhová princezna' },
-    { id: 'calico', label: 'Tříbarevná', cost: 90, desc: 'Kočička pro štěstí' },
-    { id: 'siamese', label: 'Siamská', cost: 140, desc: 'Elegantní rychlonožka' },
-    { id: 'sakura', label: 'Růžová', cost: 200, desc: 'Kouzelná sakura kočička' },
-    { id: 'cosmic', label: 'Vesmírná', cost: 280, desc: 'Hvězdná tulácká srst' },
-    { id: 'golden', label: 'Zlatá legenda', cost: 400, desc: 'Vzácný zlatý kožíšek' }
+    { id: 'white', label: 'Bílá', cost: 80, desc: 'Sněhová princezna' },
+    { id: 'calico', label: 'Tříbarevná', cost: 150, desc: 'Kočička pro štěstí' },
+    { id: 'siamese', label: 'Siamská', cost: 240, desc: 'Elegantní rychlonožka' },
+    { id: 'sakura', label: 'Růžová', cost: 340, desc: 'Kouzelná sakura kočička' },
+    { id: 'cosmic', label: 'Vesmírná', cost: 480, desc: 'Hvězdná tulácká srst' },
+    { id: 'golden', label: 'Zlatá legenda', cost: 700, desc: 'Vzácný zlatý kožíšek' }
   ];
 
   var ACCESSORIES = [
     { id: 'none', label: 'Bez', cost: 0, desc: 'Čistý přírodní styl' },
     { id: 'bow', label: 'Mašlička', cost: 0, desc: 'Roztomilá mašlička' },
-    { id: 'crown', label: 'Korunka', cost: 60, desc: 'Královská korunka' },
-    { id: 'hat', label: 'Klobouček', cost: 110, desc: 'Stylový klobouček' },
-    { id: 'glasses', label: 'Brýle', cost: 150, desc: 'Cool sluneční brýle' },
-    { id: 'scarf', label: 'Šála', cost: 190, desc: 'Hřejivá šála do větru' },
-    { id: 'star', label: 'Hvězdička', cost: 260, desc: 'Zářící hvězdička štěstí' }
+    { id: 'crown', label: 'Korunka', cost: 100, desc: 'Královská korunka' },
+    { id: 'hat', label: 'Klobouček', cost: 180, desc: 'Stylový klobouček' },
+    { id: 'glasses', label: 'Brýle', cost: 260, desc: 'Cool sluneční brýle' },
+    { id: 'scarf', label: 'Šála', cost: 340, desc: 'Hřejivá šála do větru' },
+    { id: 'star', label: 'Hvězdička', cost: 450, desc: 'Zářící hvězdička štěstí' }
   ];
 
   var UPGRADES = [
@@ -35,28 +35,28 @@
       label: 'Magnet na myšky',
       desc: 'Prodlužuje trvání a zvětšuje dosah magnetu',
       maxLevel: 5,
-      costs: [50, 90, 140, 210, 300]
+      costs: [80, 150, 240, 360, 520]
     },
     {
       id: 'luck',
       label: 'Kočičí štěstí',
       desc: 'Více zlatých myšek a častější bonusy',
       maxLevel: 5,
-      costs: [55, 100, 160, 230, 320]
+      costs: [90, 160, 260, 390, 550]
     },
     {
       id: 'combo',
       label: 'Mňau kombo',
       desc: 'Delší čas na kombo a rychlejší Mňau Rush',
       maxLevel: 5,
-      costs: [50, 90, 150, 220, 310]
+      costs: [80, 150, 250, 380, 540]
     },
     {
       id: 'starter',
       label: 'Startovní výbava',
       desc: 'Štít na startu a více Tlapek z každého běhu',
       maxLevel: 3,
-      costs: [100, 200, 350]
+      costs: [160, 320, 550]
     }
   ];
 
@@ -68,17 +68,17 @@
     return many;
   }
 
-  // Pool of 12 varied Czech missions
+  // Pool of 12 varied Czech missions (hard-earned Tlapky!)
   var MISSION_POOL = [
     {
       templateId: 'mice_small',
       type: 'mice',
       mode: 'add',
-      baseTarget: 12,
-      step: 4,
-      maxTarget: 32,
-      baseReward: 40,
-      rewardStep: 8,
+      baseTarget: 20,
+      step: 8,
+      maxTarget: 60,
+      baseReward: 12,
+      rewardStep: 3,
       makeTitle: function (t) {
         return 'Sesbírej ' + t + ' ' + czPlural(t, 'myšku', 'myšky', 'myšek');
       }
@@ -87,11 +87,11 @@
       templateId: 'mice_big',
       type: 'mice',
       mode: 'add',
-      baseTarget: 24,
-      step: 6,
-      maxTarget: 54,
-      baseReward: 65,
-      rewardStep: 10,
+      baseTarget: 45,
+      step: 12,
+      maxTarget: 105,
+      baseReward: 20,
+      rewardStep: 4,
       makeTitle: function (t) {
         return 'Uloveno celkem ' + t + ' ' + czPlural(t, 'myška', 'myšky', 'myšek');
       }
@@ -100,11 +100,11 @@
       templateId: 'golden_hunt',
       type: 'golden',
       mode: 'add',
-      baseTarget: 2,
-      step: 1,
-      maxTarget: 6,
-      baseReward: 55,
-      rewardStep: 12,
+      baseTarget: 4,
+      step: 2,
+      maxTarget: 12,
+      baseReward: 18,
+      rewardStep: 4,
       makeTitle: function (t) {
         return 'Chyť ' + t + ' ' + czPlural(t, 'zlatou myšku', 'zlaté myšky', 'zlatých myšek');
       }
@@ -113,11 +113,11 @@
       templateId: 'bounce_sky',
       type: 'bounce',
       mode: 'add',
-      baseTarget: 3,
-      step: 1,
-      maxTarget: 8,
-      baseReward: 45,
-      rewardStep: 10,
+      baseTarget: 5,
+      step: 2,
+      maxTarget: 15,
+      baseReward: 14,
+      rewardStep: 3,
       makeTitle: function (t) {
         return 'Použij ' + t + ' ' + czPlural(t, 'pružinu', 'pružiny', 'pružin') + ' do nebes';
       }
@@ -126,11 +126,11 @@
       templateId: 'butterfly_catch',
       type: 'butterfly',
       mode: 'add',
-      baseTarget: 3,
-      step: 1,
-      maxTarget: 8,
-      baseReward: 50,
-      rewardStep: 10,
+      baseTarget: 4,
+      step: 2,
+      maxTarget: 12,
+      baseReward: 16,
+      rewardStep: 4,
       makeTitle: function (t) {
         return 'Chyť ' + t + ' ' + czPlural(t, 'motýlka', 'motýlky', 'motýlků');
       }
@@ -139,11 +139,11 @@
       templateId: 'nearmiss_dash',
       type: 'nearmiss',
       mode: 'add',
-      baseTarget: 4,
-      step: 2,
-      maxTarget: 12,
-      baseReward: 50,
-      rewardStep: 10,
+      baseTarget: 6,
+      step: 3,
+      maxTarget: 18,
+      baseReward: 16,
+      rewardStep: 4,
       makeTitle: function (t) {
         return 'Udělej ' + t + ' ' + czPlural(t, 'těsný skok', 'těsné skoky', 'těsných skoků');
       }
@@ -152,11 +152,11 @@
       templateId: 'combo_streak',
       type: 'combo',
       mode: 'max',
-      baseTarget: 4,
-      step: 1,
-      maxTarget: 8,
-      baseReward: 55,
-      rewardStep: 12,
+      baseTarget: 5,
+      step: 2,
+      maxTarget: 12,
+      baseReward: 18,
+      rewardStep: 4,
       makeTitle: function (t) {
         return 'Dosáhni komba ×' + t;
       }
@@ -168,8 +168,8 @@
       baseTarget: 3,
       step: 1,
       maxTarget: 6,
-      baseReward: 65,
-      rewardStep: 12,
+      baseReward: 22,
+      rewardStep: 5,
       makeTitle: function (t) {
         return 'Doběhni do Levelu ' + t;
       }
@@ -178,11 +178,11 @@
       templateId: 'fever_trigger',
       type: 'fever',
       mode: 'add',
-      baseTarget: 1,
+      baseTarget: 2,
       step: 1,
-      maxTarget: 3,
-      baseReward: 55,
-      rewardStep: 18,
+      maxTarget: 5,
+      baseReward: 18,
+      rewardStep: 5,
       makeTitle: function (t) {
         return t === 1 ? 'Spusť Mňau Rush' : 'Spusť Mňau Rush ' + t + '×';
       }
@@ -191,11 +191,11 @@
       templateId: 'score_run',
       type: 'score',
       mode: 'max',
-      baseTarget: 550,
-      step: 250,
-      maxTarget: 1800,
-      baseReward: 60,
-      rewardStep: 15,
+      baseTarget: 900,
+      step: 400,
+      maxTarget: 3000,
+      baseReward: 20,
+      rewardStep: 5,
       makeTitle: function (t) {
         return 'Nahraj ' + t + ' bodů v jednom běhu';
       }
@@ -207,8 +207,8 @@
       baseTarget: 1,
       step: 1,
       maxTarget: 3,
-      baseReward: 70,
-      rewardStep: 20,
+      baseReward: 30,
+      rewardStep: 8,
       makeTitle: function (t) {
         return t === 1 ? 'Setkej se s kocourem' : 'Setkej se s kocourem ' + t + '×';
       }
@@ -217,81 +217,81 @@
       templateId: 'nearmiss_pro',
       type: 'nearmiss',
       mode: 'add',
-      baseTarget: 6,
-      step: 2,
-      maxTarget: 14,
-      baseReward: 70,
-      rewardStep: 12,
+      baseTarget: 10,
+      step: 3,
+      maxTarget: 22,
+      baseReward: 22,
+      rewardStep: 4,
       makeTitle: function (t) {
         return 'Proskoč ' + t + '× těsně kolem překážky';
       }
     }
   ];
 
-  // 8 Czech achievements (one-time rewards, 40-150 pawCoins)
+  // 8 Czech achievements (one-time rewards, 15-60 pawCoins)
   var ACHIEVEMENT_DEFS = [
     {
       id: 'first_steps',
       title: 'První krůčky',
-      desc: 'Sesbírej celkem 15 myšek',
-      reward: 40,
-      target: 15,
+      desc: 'Sesbírej celkem 30 myšek',
+      reward: 15,
+      target: 30,
       getProgress: function (st) { return st.stats.totalMice; }
     },
     {
       id: 'sky_flyer',
       title: 'Nebeský letec',
-      desc: 'Použij celkem 5 pružin do nebes',
-      reward: 50,
-      target: 5,
+      desc: 'Použij celkem 10 pružin do nebes',
+      reward: 20,
+      target: 10,
       getProgress: function (st) { return st.stats.totalBounces; }
     },
     {
       id: 'combo_master',
       title: 'Mistr komba',
-      desc: 'Dosáhni komba ×5',
-      reward: 65,
-      target: 5,
+      desc: 'Dosáhni komba ×6',
+      reward: 25,
+      target: 6,
       getProgress: function (st) { return st.stats.bestCombo; }
     },
     {
       id: 'close_call',
       title: 'Těsně vedle!',
-      desc: 'Udělej celkem 10 těsných skoků',
-      reward: 60,
-      target: 10,
+      desc: 'Udělej celkem 20 těsných skoků',
+      reward: 25,
+      target: 20,
       getProgress: function (st) { return st.stats.totalNearMisses; }
     },
     {
       id: 'meow_rush',
       title: 'Mňau Rush!',
-      desc: 'Spusť Mňau Rush celkem 3×',
-      reward: 75,
-      target: 3,
+      desc: 'Spusť Mňau Rush celkem 5×',
+      reward: 30,
+      target: 5,
       getProgress: function (st) { return st.stats.totalFevers; }
     },
     {
       id: 'tomcat_reunion',
       title: 'Setkání s kocourem',
-      desc: 'Potkej na cestě svého kocoura',
-      reward: 80,
+      desc: 'Potkej v domečku svého kocoura',
+      reward: 45,
       target: 1,
       getProgress: function (st) { return st.stats.totalReunions; }
     },
     {
       id: 'fashion_icon',
       title: 'Módní ikona',
-      desc: 'Vlastni 4 a více kožíšků či doplňků',
-      reward: 90,
-      target: 4,
+      desc: 'Vlastni 5 a více kožíšků či doplňků',
+      reward: 40,
+      target: 5,
       getProgress: function (st) { return countOwnedCosmetics(st); }
     },
     {
       id: 'legend',
       title: 'Legenda',
-      desc: 'Dosáhni skóre 2000 v jednom běhu',
-      reward: 150,
-      target: 2000,
+      desc: 'Dosáhni skóre 3000 v jednom běhu',
+      reward: 60,
+      target: 3000,
       getProgress: function (st) { return st.stats.bestScore; }
     }
   ];
@@ -374,8 +374,8 @@
     var target = tpl.baseTarget + tier * tpl.step;
     if (target > tpl.maxTarget) target = tpl.maxTarget;
     var reward = tpl.baseReward + tier * tpl.rewardStep;
-    if (reward < 35) reward = 35;
-    if (reward > 120) reward = 120;
+    if (reward < 10) reward = 10;
+    if (reward > 45) reward = 45;
 
     return {
       id: tpl.templateId + '_' + (missionUidCounter++),
@@ -862,8 +862,8 @@
     var maxCombo = clampInt(summary.maxCombo, 0);
 
     var bonuses = getUpgradeBonuses();
-    var baseCoins = Math.max(5, Math.floor(score / 25) + totalMice * 2);
-    var earnedCoins = Math.max(5, Math.round(baseCoins * bonuses.coinMult));
+    var baseCoins = Math.max(1, Math.floor(score / 140) + Math.floor(totalMice / 4));
+    var earnedCoins = Math.max(1, Math.round(baseCoins * bonuses.coinMult));
 
     state.pawCoins += earnedCoins;
     state.stats.totalCoinsEarned += earnedCoins;
