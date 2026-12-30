@@ -151,6 +151,12 @@
     this.speechBubble = { text: '', timer: 0 };
     this.tomcat = { active: false, x: 92, y: 0, vy: 0, onGround: true };
     this.catTrail = [];
+    this.butterflyCarryTimer = 0;
+    this.butterflyCarryStartY = 0;
+    this.butterflyCarryTargetY = 0;
+    this.undergroundTimer = 0;
+    this.reunion = { active: false, timer: 0, duration: 2.6, houseX: 0, tomcatX: 0, bonusAwarded: false };
+    this.lastObstacleWasAerial = false;
 
     this.syncAppearanceFromMeta();
 
@@ -186,15 +192,17 @@
     this.mice = [];
     this.platforms = [];
     this.bouncePads = [];
+    this.burrows = [];
     this.powerups = [];
     this.butterflies = [];
     this.particles = [];
     this.floatingTexts = [];
 
     // Spawners
-    this.obstacleTimer = 1.4;
+    this.obstacleTimer = 1.6;
     this.mouseTimer = 0.85;
-    this.routeTimer = 2.6;
+    this.routeTimer = 3.2;
+    this.burrowTimer = 15.0;
     this.powerupTimer = 11.5;
     this.butterflyTimer = 13.0;
     this.lastRouteType = -1;
@@ -294,6 +302,7 @@
     this.mice = [];
     this.platforms = [];
     this.bouncePads = [];
+    this.burrows = [];
     this.powerups = [];
     this.butterflies = [];
     this.particles = [];
@@ -309,6 +318,10 @@
     this.feverTimer = 0;
     this.runCompletedItems = [];
     this.lastRunReward = null;
+    this.butterflyCarryTimer = 0;
+    this.undergroundTimer = 0;
+    this.reunion = { active: false, timer: 0, duration: 2.6, houseX: 0, tomcatX: 0, bonusAwarded: false };
+    this.lastObstacleWasAerial = false;
     this.syncAppearanceFromMeta();
     this.speechBubble = { text: '', timer: 0 };
     this.tomcat.active = false;
@@ -318,9 +331,10 @@
     this.tomcat.onGround = true;
     this.catTrail = [];
 
-    this.obstacleTimer = 1.35;
+    this.obstacleTimer = 1.55;
     this.mouseTimer = 0.8;
-    this.routeTimer = 2.4;
+    this.routeTimer = 3.0;
+    this.burrowTimer = randRange(14.0, 18.0);
     this.powerupTimer = 11.0;
     this.butterflyTimer = 12.5;
     this.lastRouteType = -1;
@@ -400,18 +414,21 @@
 
   GameEngine.prototype.dropDown = function () {
     if (this.audio) this.audio.unlock();
-    if (this.state !== 'playing') return;
+    if (this.state !== 'playing' || this.reunion.active || this.butterflyCarryTimer > 0) return;
     if (this.cat.onPlatform) {
-      this.cat.dropThroughTimer = 0.24;
+      this.cat.dropThroughTimer = 0.28;
       this.cat.onPlatform = null;
       this.cat.onGround = false;
       this.cat.y += 6;
       this.cat.vy = 210;
       this.cat.jumpsUsed = 1; // Still allow 1 mid-air recovery jump if desired!
       this.spawnDust(this.cat.x + this.cat.w * 0.5, this.cat.y + this.cat.h, 5, '#d8f0ff');
+    } else if (this.cat.onGround) {
+      // Allow dropping into a burrow hatch on the ground!
+      this.cat.dropThroughTimer = 0.28;
     } else if (!this.cat.onGround && this.cat.vy < 480) {
-      // Fast-fall when already in mid-air so player can drop quickly onto lower mice
-      this.cat.dropThroughTimer = 0.22;
+      // Fast-fall when already in mid-air so player can drop quickly onto lower mice or burrow hatch
+      this.cat.dropThroughTimer = 0.28;
       this.cat.vy = 520;
     }
   };
@@ -453,16 +470,19 @@
 
   GameEngine.prototype.advanceLevel = function () {
     var prevLevel = this.level;
+
+    // Special Cozy Cat House Reunion Cutscene at the end of Level 5!
+    if (prevLevel === 5 && !this.tomcat.active && !this.reunion.active) {
+      this.startTomcatReunion();
+      return;
+    }
+
     this.level += 1;
     this.miceCollected = 0;
     this.config = this.getSafeConfig(this.level);
 
-    // Special Tomcat Reunion after completing Level 5!
-    var isTomcatReunion = (prevLevel === 5 && !this.tomcat.active);
-
-    // Bonus score for completing level (+500 on Tomcat reunion, +100 normal)
-    var bonus = isTomcatReunion ? 500 : 100;
-    this.score += bonus;
+    // Bonus score for completing level (+100)
+    this.score += 100;
     this.checkBestScore();
 
     // Clear hazards and grant brief invulnerability for smooth transition
@@ -481,50 +501,161 @@
 
     this.obstacleTimer = 1.9;
     this.mouseTimer = 1.1;
-    this.routeTimer = Math.max(this.routeTimer, 1.9);
+    this.routeTimer = Math.max(this.routeTimer, 2.2);
 
-    if (isTomcatReunion) {
-      this.tomcat.active = true;
-      this.tomcat.x = this.cat.x - 62;
-      this.tomcat.y = this.cat.y;
-      this.tomcat.vy = 0;
-      this.tomcat.onGround = this.cat.onGround;
-      this.catTrail = [];
-      this.showLevelBanner(
-        this.config.level,
-        'Setkání s kocourem! • ' + this.config.name,
-        'Od teď běžíte společnou trasu! (+500 bodů)',
-        2.6
-      );
-      this.spawnConfetti(34);
-      this.showSpeech('Ahoj! ♥', 1.6);
-      this.addFloatingText(this.cat.x + 20, this.cat.y - 20, 'KOCOUR! +500 ★', '#ffd95a', 1.6);
-      this.recordMetaEvent('reunion', 1);
-      this.recordMetaEvent('level', this.level);
-      if (this.audio) {
-        if (typeof this.audio.playReunion === 'function') {
-          this.audio.playReunion();
-        } else {
-          this.audio.playLevelUp();
-        }
-        if (typeof this.audio.setMusicLevel === 'function') {
-          this.audio.setMusicLevel(this.level);
-        }
-      }
-    } else {
-      this.showLevelBanner(this.config.level, this.config.name, this.config.subtitle, 1.8);
-      this.spawnConfetti(36);
-      this.showSpeech('Mňau!', 1.1);
-      this.addFloatingText(this.cat.x + 20, this.cat.y - 16, 'LEVEL UP! +100', '#ffd95a', 1.35);
-      this.recordMetaEvent('level', this.level);
-      if (this.audio) {
-        this.audio.playLevelUp();
-        if (typeof this.audio.setMusicLevel === 'function') {
-          this.audio.setMusicLevel(this.level);
-        }
+    this.showLevelBanner(this.config.level, this.config.name, this.config.subtitle, 1.8);
+    this.spawnConfetti(32);
+    this.showSpeech('Mňau!', 1.1);
+    this.addFloatingText(this.cat.x + 20, this.cat.y - 16, 'LEVEL UP! +100', '#ffd95a', 1.35);
+    this.recordMetaEvent('level', this.level);
+    if (this.audio) {
+      this.audio.playLevelUp();
+      if (typeof this.audio.setMusicLevel === 'function') {
+        this.audio.setMusicLevel(this.level);
       }
     }
 
+    this.notifyHUD();
+  };
+
+  GameEngine.prototype.startTomcatReunion = function () {
+    this.obstacles = [];
+    this.burrows = [];
+    this.butterflies = [];
+    this.undergroundTimer = 0;
+    this.butterflyCarryTimer = 0;
+    this.cat.invulnTimer = 3.2;
+
+    var groundY = this.getGroundY();
+    this.cat.y = groundY - this.cat.h;
+    this.cat.vy = 0;
+    this.cat.onGround = true;
+    this.cat.onPlatform = null;
+    this.cat.jumpsUsed = 0;
+
+    this.reunion.active = true;
+    this.reunion.timer = 0;
+    this.reunion.duration = 2.6;
+    this.reunion.houseX = this.cat.x + 260;
+    this.reunion.tomcatX = this.reunion.houseX + 26;
+    this.reunion.bonusAwarded = false;
+    this.notifyHUD();
+  };
+
+  GameEngine.prototype.completeTomcatReunion = function () {
+    this.reunion.active = false;
+    this.level = 6;
+    this.miceCollected = 0;
+    this.config = this.getSafeConfig(this.level);
+
+    this.tomcat.active = true;
+    this.tomcat.x = this.cat.x - 62;
+    this.tomcat.y = this.cat.y;
+    this.tomcat.vy = 0;
+    this.tomcat.onGround = true;
+    this.catTrail = [];
+
+    this.obstacles = [];
+    this.cat.invulnTimer = 2.0;
+    this.obstacleTimer = 2.0;
+    this.mouseTimer = 1.0;
+    this.routeTimer = 3.4;
+
+    this.showLevelBanner(this.config.level, this.config.name, 'Od teď běžíte společnou trasu!', 1.8);
+    this.recordMetaEvent('level', this.level);
+    if (this.audio && typeof this.audio.setMusicLevel === 'function') {
+      this.audio.setMusicLevel(this.level);
+    }
+    this.notifyHUD();
+  };
+
+  GameEngine.prototype.triggerButterflyFlight = function () {
+    if (this.state !== 'playing' || this.reunion.active) return;
+    var groundY = this.getGroundY();
+    var speed = this.currentSpeed || (this.config && this.config.speed) || 235;
+    var style = (this.config && this.config.platformStyle) ? this.config.platformStyle : 'meadow';
+
+    this.undergroundTimer = 0;
+    this.butterflyCarryTimer = 1.0;
+    this.butterflyCarryStartY = this.cat.y;
+    this.butterflyCarryTargetY = groundY - 248 - this.cat.h;
+    this.cat.invulnTimer = Math.max(this.cat.invulnTimer, 1.6);
+    this.cat.vy = 0;
+    this.cat.onGround = false;
+    this.cat.onPlatform = null;
+    this.cat.jumpsUsed = 0;
+
+    // Clear overlapping aerial obstacles so the sky reward feels calm & magical
+    var kept = [];
+    for (var i = 0; i < this.obstacles.length; i++) {
+      if (!this.obstacles[i].aerial) kept.push(this.obstacles[i]);
+    }
+    this.obstacles = kept;
+
+    // Spawn a long, safe Sky Cloud Runway right under where the 1.0s flight lands!
+    var runwayX = this.cat.x + Math.round(speed * 0.95) - 35;
+    var runwayY = groundY - 245;
+    this.platforms.push({ x: runwayX, y: runwayY, w: 580, h: 22, tier: 'sky', style: style });
+
+    // Line the sky cloud runway with 6 sparkling mini mice + 2 golden mice!
+    for (var m = 0; m < 8; m++) {
+      var isGold = (m === 3 || m === 7);
+      this.spawnSingleMouse(runwayX + 46 + m * 64, runwayY - 38, isGold);
+    }
+  };
+
+  GameEngine.prototype.enterUnderground = function () {
+    if (this.state !== 'playing' || this.reunion.active || this.undergroundTimer > 0) return;
+    var groundY = this.getGroundY();
+
+    this.undergroundTimer = 6.5;
+    this.butterflyCarryTimer = 0;
+    this.burrows = [];
+    this.obstacles = [];
+    this.platforms = [];
+    this.bouncePads = [];
+    this.butterflies = [];
+
+    this.cat.y = groundY - this.cat.h;
+    this.cat.vy = 0;
+    this.cat.onGround = true;
+    this.cat.onPlatform = null;
+    this.cat.jumpsUsed = 0;
+    this.cat.dropThroughTimer = 0;
+    this.cat.invulnTimer = Math.max(this.cat.invulnTimer, 0.9);
+
+    this.obstacleTimer = 1.8;
+    this.mouseTimer = 0.55;
+
+    // Immediate cozy row of tunnel mice ahead!
+    for (var i = 0; i < 5; i++) {
+      this.spawnSingleMouse(this.cat.x + 220 + i * 56, groundY - 28, i === 4);
+    }
+
+    this.showLevelBanner(this.level, 'DOLNÍ CHODBA! 🐾', 'Klidná podzemní zkratka plná myšek!', 1.5);
+    this.showSpeech('Podzemí! 🐾', 1.2);
+    this.spawnSparkles(this.cat.x + 28, this.cat.y + 24, 14, '#ffd95a');
+    if (this.audio && typeof this.audio.playBounce === 'function') {
+      this.audio.playBounce();
+    }
+    this.notifyHUD();
+  };
+
+  GameEngine.prototype.exitUnderground = function () {
+    this.undergroundTimer = 0;
+    this.obstacles = [];
+    this.cat.vy = -680;
+    this.cat.onGround = false;
+    this.cat.onPlatform = null;
+    this.cat.jumpsUsed = 1;
+    this.cat.invulnTimer = Math.max(this.cat.invulnTimer, 1.4);
+    this.obstacleTimer = 1.8;
+    this.burrowTimer = randRange(14.0, 18.0);
+    this.spawnSparkles(this.cat.x + 28, this.cat.y + 24, 16, '#7af7ff');
+    this.addFloatingText(this.cat.x + 24, this.cat.y - 16, 'ZPĚT NA POVRCH! ☀', '#7af7ff', 1.2);
+    if (this.audio && typeof this.audio.playBounce === 'function') {
+      this.audio.playBounce();
+    }
     this.notifyHUD();
   };
 
@@ -687,10 +818,72 @@
       return;
     }
 
+    // Special Cozy Cat House Reunion Cutscene update (Level 5 -> Level 6)
+    if (this.reunion.active) {
+      this.reunion.timer += dt;
+      var rGroundY = this.getGroundY();
+      this.cat.y = rGroundY - this.cat.h;
+      this.cat.vy = 0;
+      this.cat.onGround = true;
+
+      if (this.reunion.timer < 1.1) {
+        // Phase 1: Gently slow down as the cat trots up to the Tomcat at the Cat House
+        var targetTomX = this.cat.x + 68;
+        var distLeft = Math.max(0, this.reunion.tomcatX - targetTomX);
+        var timeLeft = Math.max(0.05, 1.1 - this.reunion.timer);
+        var stepSpeed = Math.min(260, (distLeft / timeLeft) * 1.15);
+        this.currentSpeed = stepSpeed;
+        this.scrollX += stepSpeed * dt;
+        this.reunion.houseX -= stepSpeed * dt;
+        this.reunion.tomcatX -= stepSpeed * dt;
+      } else {
+        // Phase 2: Brief calm pause in front of the Cat House with 1 tiny floating heart!
+        this.currentSpeed = 0;
+        if (!this.reunion.bonusAwarded) {
+          this.reunion.bonusAwarded = true;
+          this.score += 500;
+          this.checkBestScore();
+          this.showLevelBanner(
+            5,
+            'Setkání v domečku!',
+            'Od teď běžíte spolu! (+500 bodů)',
+            1.6
+          );
+          this.addFloatingText(this.cat.x + 42, this.cat.y - 24, '+500 ★', '#ffd95a', 1.4);
+          this.recordMetaEvent('reunion', 1);
+          if (this.audio) {
+            if (typeof this.audio.playReunion === 'function') {
+              this.audio.playReunion();
+            } else {
+              this.audio.playLevelUp();
+            }
+          }
+        }
+      }
+
+      if (this.levelBannerTimer > 0) this.levelBannerTimer = Math.max(0, this.levelBannerTimer - dt);
+      this.updateParticles(dt);
+      this.updateFloatingTexts(dt);
+      this.notifyHUD();
+
+      if (this.reunion.timer >= this.reunion.duration) {
+        this.completeTomcatReunion();
+      }
+      return;
+    }
+
     var targetSpeed = this.config.speed || 235;
     this.currentSpeed += (targetSpeed - this.currentSpeed) * Math.min(1, dt * 3.5);
     var speed = this.currentSpeed;
     var groundY = this.getGroundY();
+
+    // Underground Corridor countdown
+    if (this.undergroundTimer > 0) {
+      this.undergroundTimer = Math.max(0, this.undergroundTimer - dt);
+      if (this.undergroundTimer === 0) {
+        this.exitUnderground();
+      }
+    }
 
     // Scroll & distance score (×2 during Mňau Rush!)
     this.scrollX += speed * dt;
@@ -746,81 +939,108 @@
       this.speechBubble.timer = Math.max(0, this.speechBubble.timer - dt);
     }
 
-    // Move platforms & bounce pads first so landing checks use up-to-date X
+    // Move platforms, bounce pads & underground burrows first so landing checks use up-to-date X
     this.updatePlatforms(dt, speed);
     this.updateBouncePads(dt, speed);
+    this.updateBurrows(dt, speed);
 
-    // Cat physics
+    // Cat physics (or smooth Golden Butterfly Flight up to the Sky Cloud Runway!)
     var wasOnGround = this.cat.onGround;
     var prevBottom = this.cat.y + this.cat.h;
-    if (this.cat.onGround) {
-      this.cat.coyoteTimer = this.COYOTE_TIME;
-    } else if (this.cat.coyoteTimer > 0) {
-      this.cat.coyoteTimer = Math.max(0, this.cat.coyoteTimer - dt);
-    }
 
-    if (this.cat.jumpBufferTimer > 0) {
-      this.cat.jumpBufferTimer = Math.max(0, this.cat.jumpBufferTimer - dt);
-    }
+    if (this.butterflyCarryTimer > 0) {
+      this.butterflyCarryTimer = Math.max(0, this.butterflyCarryTimer - dt);
+      var flyProg = 1 - (this.butterflyCarryTimer / 1.0);
+      var easeOut = 1 - (1 - flyProg) * (1 - flyProg);
+      this.cat.y = this.butterflyCarryStartY + (this.butterflyCarryTargetY - this.butterflyCarryStartY) * easeOut;
+      this.cat.vy = 0;
+      this.cat.onGround = false;
+      this.cat.onPlatform = null;
+      this.cat.jumpsUsed = 0;
+      if (Math.random() < 0.75) {
+        this.particles.push({
+          x: this.cat.x + randRange(6, this.cat.w - 6),
+          y: this.cat.y + this.cat.h - 4,
+          vx: -speed * 0.35 + randRange(-20, 10),
+          vy: randRange(15, 55),
+          size: Math.floor(randRange(4, 7)),
+          color: Math.random() < 0.5 ? '#ffd95a' : '#fff7c2',
+          life: 0.38,
+          maxLife: 0.38,
+          gravity: 30
+        });
+      }
+    } else {
+      if (this.cat.onGround) {
+        this.cat.coyoteTimer = this.COYOTE_TIME;
+      } else if (this.cat.coyoteTimer > 0) {
+        this.cat.coyoteTimer = Math.max(0, this.cat.coyoteTimer - dt);
+      }
 
-    var grav = this.cat.vy > 0 ? this.GRAVITY * this.FALL_GRAVITY_MULT : this.GRAVITY;
-    this.cat.vy += grav * dt;
-    this.cat.y += this.cat.vy * dt;
+      if (this.cat.jumpBufferTimer > 0) {
+        this.cat.jumpBufferTimer = Math.max(0, this.cat.jumpBufferTimer - dt);
+      }
 
-    var newBottom = this.cat.y + this.cat.h;
-    var landedPlatform = null;
+      var grav = this.cat.vy > 0 ? this.GRAVITY * this.FALL_GRAVITY_MULT : this.GRAVITY;
+      this.cat.vy += grav * dt;
+      this.cat.y += this.cat.vy * dt;
 
-    // One-way platform landing check (only while falling and not dropping through)
-    if (this.cat.vy >= 0 && this.cat.dropThroughTimer <= 0) {
-      var catLeft = this.cat.x + 12;
-      var catRight = this.cat.x + this.cat.w - 12;
-      for (var pIdx = 0; pIdx < this.platforms.length; pIdx++) {
-        var plat = this.platforms[pIdx];
-        if (catRight > plat.x + 4 && catLeft < plat.x + plat.w - 4) {
-          if (prevBottom <= plat.y + 12 && newBottom >= plat.y) {
-            landedPlatform = plat;
-            break;
+      var newBottom = this.cat.y + this.cat.h;
+      var landedPlatform = null;
+
+      // One-way platform landing check (only while falling and not dropping through)
+      if (this.cat.vy >= 0 && this.cat.dropThroughTimer <= 0) {
+        var catLeft = this.cat.x + 12;
+        var catRight = this.cat.x + this.cat.w - 12;
+        for (var pIdx = 0; pIdx < this.platforms.length; pIdx++) {
+          var plat = this.platforms[pIdx];
+          if (catRight > plat.x + 4 && catLeft < plat.x + plat.w - 4) {
+            if (prevBottom <= plat.y + 12 && newBottom >= plat.y) {
+              landedPlatform = plat;
+              break;
+            }
           }
         }
       }
+
+      if (landedPlatform) {
+        this.cat.y = landedPlatform.y - this.cat.h;
+        this.cat.vy = 0;
+        if (!wasOnGround) {
+          this.spawnDust(this.cat.x + this.cat.w * 0.5, landedPlatform.y, 5, landedPlatform.tier === 'sky' ? '#ffffff' : '#e8dcc5');
+        }
+        this.cat.onGround = true;
+        this.cat.onPlatform = landedPlatform;
+        this.cat.jumpsUsed = 0;
+        this.cat.coyoteTimer = this.COYOTE_TIME;
+
+        if (this.cat.jumpBufferTimer > 0) {
+          this.tryExecuteJump();
+        }
+      } else if (this.cat.y + this.cat.h >= groundY) {
+        this.cat.y = groundY - this.cat.h;
+        this.cat.vy = 0;
+        if (!wasOnGround) {
+          this.spawnDust(this.cat.x + this.cat.w * 0.5, groundY, 5, '#e8dcc5');
+        }
+        this.cat.onGround = true;
+        this.cat.onPlatform = null;
+        this.cat.jumpsUsed = 0;
+        this.cat.coyoteTimer = this.COYOTE_TIME;
+
+        // Consume buffered jump immediately on landing
+        if (this.cat.jumpBufferTimer > 0) {
+          this.tryExecuteJump();
+        }
+      } else {
+        this.cat.onGround = false;
+        this.cat.onPlatform = null;
+      }
+
+      // Check bounce pads & burrow hatches
+      this.checkBouncePadCollisions();
+      this.checkBurrowCollisions(wasOnGround);
     }
-
-    if (landedPlatform) {
-      this.cat.y = landedPlatform.y - this.cat.h;
-      this.cat.vy = 0;
-      if (!wasOnGround) {
-        this.spawnDust(this.cat.x + this.cat.w * 0.5, landedPlatform.y, 5, landedPlatform.tier === 'sky' ? '#ffffff' : '#e8dcc5');
-      }
-      this.cat.onGround = true;
-      this.cat.onPlatform = landedPlatform;
-      this.cat.jumpsUsed = 0;
-      this.cat.coyoteTimer = this.COYOTE_TIME;
-
-      if (this.cat.jumpBufferTimer > 0) {
-        this.tryExecuteJump();
-      }
-    } else if (this.cat.y + this.cat.h >= groundY) {
-      this.cat.y = groundY - this.cat.h;
-      this.cat.vy = 0;
-      if (!wasOnGround) {
-        this.spawnDust(this.cat.x + this.cat.w * 0.5, groundY, 5, '#e8dcc5');
-      }
-      this.cat.onGround = true;
-      this.cat.onPlatform = null;
-      this.cat.jumpsUsed = 0;
-      this.cat.coyoteTimer = this.COYOTE_TIME;
-
-      // Consume buffered jump immediately on landing
-      if (this.cat.jumpBufferTimer > 0) {
-        this.tryExecuteJump();
-      }
-    } else {
-      this.cat.onGround = false;
-      this.cat.onPlatform = null;
-    }
-
-    // Check bounce pads (launching up to the sky clouds!)
-    this.checkBouncePadCollisions();
 
     // Prevent flying above canvas top
     if (this.cat.y < 10) {
@@ -828,10 +1048,22 @@
       if (this.cat.vy < 0) this.cat.vy = 0;
     }
 
-    // Spawn multi-path routes (sky cloud paths, mid bridges, bounce pads)
-    this.routeTimer -= dt;
-    if (this.routeTimer <= 0) {
-      this.spawnRouteSet();
+    // Spawn multi-path routes, burrows & butterflies only on the surface
+    if (this.undergroundTimer <= 0) {
+      this.routeTimer -= dt;
+      if (this.routeTimer <= 0) {
+        this.spawnRouteSet();
+      }
+
+      this.burrowTimer -= dt;
+      if (this.burrowTimer <= 0) {
+        this.spawnBurrow();
+      }
+
+      this.butterflyTimer -= dt;
+      if (this.butterflyTimer <= 0) {
+        this.spawnButterfly();
+      }
     }
 
     // Spawn obstacles
@@ -850,12 +1082,6 @@
     this.powerupTimer -= dt;
     if (this.powerupTimer <= 0) {
       this.spawnPowerup();
-    }
-
-    // Spawn secret golden butterfly leading to sky treasure
-    this.butterflyTimer -= dt;
-    if (this.butterflyTimer <= 0) {
-      this.spawnButterfly();
     }
 
     // Update Tomcat partner trail (smoothly mirrors cat jumps & landings!)
@@ -900,11 +1126,44 @@
     }
     var spawnX = Math.max(this.width + 32, rightmostX + minGapPx);
 
+    // Avoid spawning ground obstacles right on top of a bounce pad or burrow hatch
+    for (var bp = 0; bp < this.bouncePads.length; bp++) {
+      if (Math.abs(this.bouncePads[bp].x - spawnX) < 85) {
+        spawnX += 105;
+      }
+    }
+    for (var br = 0; br < this.burrows.length; br++) {
+      if (Math.abs(this.burrows[br].x - spawnX) < 90) {
+        spawnX += 110;
+      }
+    }
+
+    // Calm underground tunnel obstacles (sparse low box/mushroom only, zero aerial)
+    if (this.undergroundTimer > 0) {
+      var uType = Math.random() < 0.5 ? 'mushroom' : 'box';
+      var uDims = OBSTACLE_DIMS[uType];
+      this.obstacles.push({
+        type: uType,
+        x: spawnX,
+        y: groundY - uDims.h,
+        w: uDims.w,
+        h: uDims.h,
+        aerial: false,
+        speedMult: 1,
+        nearMissed: false
+      });
+      this.lastObstacleWasAerial = false;
+      this.obstacleTimer = randRange(2.2, 3.0);
+      return;
+    }
+
     var useAerial = (
+      !this.lastObstacleWasAerial &&
       cfg.aerialObstacles &&
       cfg.aerialObstacles.length > 0 &&
       Math.random() < (cfg.aerialChance || 0)
     );
+    this.lastObstacleWasAerial = !!useAerial;
 
     if (useAerial) {
       var aType = pickRandom(cfg.aerialObstacles);
@@ -1060,6 +1319,51 @@
     }
   };
 
+  GameEngine.prototype.spawnBurrow = function () {
+    var groundY = this.getGroundY();
+    var spawnX = this.width + 90;
+    for (var i = 0; i < this.obstacles.length; i++) {
+      if (Math.abs(this.obstacles[i].x - spawnX) < 95) {
+        spawnX += 110;
+      }
+    }
+    this.burrows.push({
+      x: spawnX,
+      y: groundY - 22,
+      w: 72,
+      h: 28
+    });
+    this.burrowTimer = randRange(14.5, 18.5);
+  };
+
+  GameEngine.prototype.updateBurrows = function (dt, speed) {
+    for (var i = this.burrows.length - 1; i >= 0; i--) {
+      this.burrows[i].x -= speed * dt;
+      if (this.burrows[i].x + this.burrows[i].w < -80) {
+        this.burrows.splice(i, 1);
+      }
+    }
+  };
+
+  GameEngine.prototype.checkBurrowCollisions = function (wasOnGround) {
+    if (this.undergroundTimer > 0 || this.burrows.length === 0) return;
+    var catCx = this.cat.x + this.cat.w * 0.5;
+    var catBottom = this.cat.y + this.cat.h;
+    var groundY = this.getGroundY();
+
+    for (var i = 0; i < this.burrows.length; i++) {
+      var b = this.burrows[i];
+      if (catCx >= b.x + 4 && catCx <= b.x + b.w - 4 && catBottom >= groundY - 12) {
+        var pressedDrop = this.cat.dropThroughTimer > 0;
+        var landedOnHatch = !wasOnGround && this.cat.onGround;
+        if (pressedDrop || landedOnHatch) {
+          this.enterUnderground();
+          return;
+        }
+      }
+    }
+  };
+
   GameEngine.prototype.spawnRouteSet = function () {
     var groundY = this.getGroundY();
     var style = (this.config && this.config.platformStyle) ? this.config.platformStyle : 'meadow';
@@ -1117,7 +1421,7 @@
       this.spawnSingleMouse(startX + 290, groundY - 30);
     }
 
-    this.routeTimer = randRange(3.6, 5.0);
+    this.routeTimer = randRange(5.0, 7.0);
   };
 
   // --- Power-Ups & Secret Golden Butterfly ---
@@ -1233,12 +1537,13 @@
         this.addFeverCharge(25);
         this.recordMetaEvent('butterfly', 1);
         this.spawnSparkles(bf.x + 17, bf.y + 12, 16, '#ffd95a');
-        this.addFloatingText(bf.x, bf.y - 10, '+' + bfPoints + ' MOTÝLEK!', '#ffd95a', 1.3);
-        this.showSpeech('Do nebes!', 1.1);
+        this.addFloatingText(bf.x, bf.y - 10, '+' + bfPoints + ' DO NEBES!', '#ffd95a', 1.3);
+        this.showSpeech('Do nebes! 🦋', 1.2);
         if (this.audio && typeof this.audio.playButterfly === 'function') {
           this.audio.playButterfly();
         }
         this.butterflies.splice(i, 1);
+        this.triggerButterflyFlight();
         this.notifyHUD();
       }
     }
@@ -1255,6 +1560,15 @@
       if (Math.abs((o.x + o.w * 0.5) - spawnX) < 70) {
         spawnX += 85;
       }
+    }
+
+    // Cozy underground rows of mice when inside the underground corridor
+    if (this.undergroundTimer > 0) {
+      for (var u = 0; u < 3; u++) {
+        this.spawnSingleMouse(spawnX + u * 48, groundY - 28, u === 2 && Math.random() < 0.45);
+      }
+      this.mouseTimer = randRange(0.9, 1.35);
+      return;
     }
 
     // Choose height tier: ground, low jump arc, or high double-jump arc
@@ -1700,17 +2014,58 @@
       );
     }
 
-    // 1. Biome background
-    if (this.config && typeof this.config.drawBackground === 'function') {
-      this.config.drawBackground(ctx, w, h, this.scrollX, this.time);
+    // 1 & 2. Biome background + ground (OR cozy Underground Tunnel!)
+    if (this.undergroundTimer > 0 && this.sprites && typeof this.sprites.drawUndergroundScene === 'function') {
+      this.sprites.drawUndergroundScene(ctx, w, h, this.scrollX, this.time);
     } else {
-      ctx.fillStyle = '#1d2654';
-      ctx.fillRect(0, 0, w, h);
+      if (this.config && typeof this.config.drawBackground === 'function') {
+        this.config.drawBackground(ctx, w, h, this.scrollX, this.time);
+      } else {
+        ctx.fillStyle = '#1d2654';
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      if (this.config && typeof this.config.drawGround === 'function') {
+        this.config.drawGround(ctx, w, h, this.scrollX, this.time);
+      }
     }
 
-    // 2. Biome ground
-    if (this.config && typeof this.config.drawGround === 'function') {
-      this.config.drawGround(ctx, w, h, this.scrollX, this.time);
+    // 2a. Underground Burrow Entrances (on surface ground)
+    for (var brIdx = 0; brIdx < this.burrows.length; brIdx++) {
+      var br = this.burrows[brIdx];
+      if (this.sprites && typeof this.sprites.drawBurrowEntrance === 'function') {
+        this.sprites.drawBurrowEntrance(ctx, Math.round(br.x), Math.round(br.y), br.w, br.h, this.time);
+      }
+    }
+
+    // 2a-bis. Cozy Cat House + Tomcat during Level 5 Reunion Cutscene
+    if (this.reunion.active) {
+      var rGroundY = this.getGroundY();
+      var houseW = 148;
+      var houseH = 128;
+      if (this.sprites && typeof this.sprites.drawCatHouse === 'function') {
+        this.sprites.drawCatHouse(ctx, Math.round(this.reunion.houseX), Math.round(rGroundY - houseH), houseW, houseH, this.time);
+      }
+      if (this.sprites && typeof this.sprites.drawCat === 'function') {
+        this.sprites.drawCat(
+          ctx,
+          Math.round(this.reunion.tomcatX),
+          Math.round(rGroundY - this.cat.h),
+          this.cat.w,
+          this.cat.h,
+          'idle',
+          this.time,
+          'tomcat',
+          'none'
+        );
+      }
+      // ONE single tiny pixel heart gently floating up between the two cats during the calm pause!
+      if (this.reunion.timer >= 1.1 && this.sprites && typeof this.sprites.drawHeart === 'function') {
+        var heartElapsed = this.reunion.timer - 1.1;
+        var hx = Math.round((this.cat.x + this.cat.w + this.reunion.tomcatX) * 0.5) - 8;
+        var hy = Math.round(this.cat.y - 10 - heartElapsed * 22);
+        this.sprites.drawHeart(ctx, hx, hy, 16, true);
+      }
     }
 
     // 2b. Multi-path Platforms (Mid bridges & Sky cloud paths)
@@ -1790,10 +2145,12 @@
 
     if (showCat) {
       var catState = 'run';
-      if (this.state === 'start') {
+      if (this.state === 'start' || (this.reunion.active && this.reunion.timer >= 1.1)) {
         catState = 'idle';
       } else if (this.cat.hurtAnimTimer > 0 || this.state === 'gameover') {
         catState = 'hurt';
+      } else if (this.butterflyCarryTimer > 0) {
+        catState = 'jump';
       } else if (!this.cat.onGround) {
         catState = this.cat.vy < 0 ? 'jump' : 'fall';
       }
@@ -1862,6 +2219,18 @@
       } else {
         ctx.fillStyle = '#ff9f43';
         ctx.fillRect(Math.round(this.cat.x), Math.round(this.cat.y), this.cat.w, this.cat.h);
+      }
+
+      // Draw fluttering Golden Butterfly carrying the cat during Butterfly Flight!
+      if (this.butterflyCarryTimer > 0 && this.sprites && typeof this.sprites.drawButterfly === 'function') {
+        this.sprites.drawButterfly(
+          ctx,
+          Math.round(this.cat.x + 14),
+          Math.round(this.cat.y - 22 + Math.sin(this.time * 16) * 3),
+          34,
+          24,
+          this.time * 1.6
+        );
       }
 
       // 5c. Cute subtle pixel speech bubble above cat
@@ -1980,6 +2349,10 @@
       pawCoins: (this.meta && typeof this.meta.getState === 'function') ? this.meta.getState().pawCoins : 0,
       lastRunReward: this.lastRunReward,
       tomcatActive: this.tomcat.active,
+      reunionActive: this.reunion.active,
+      undergroundActive: this.undergroundTimer > 0,
+      undergroundTimer: this.undergroundTimer,
+      butterflyCarryActive: this.butterflyCarryTimer > 0,
       catSkin: this.catSkin,
       catAccessory: this.catAccessory,
       cat: {

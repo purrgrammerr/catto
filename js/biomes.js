@@ -129,11 +129,11 @@
       }
     }
 
-    // Floating sunlit pollen / butterflies
-    for (var p = 0; p < 10; p++) {
-      var px = w - posMod(scrollX * 0.45 + time * (18 + p * 3) + p * 113, w + 40) + 20;
-      var py = groundY - 26 - (p * 19) % 120 + Math.sin(time * 4 + p) * 8;
-      pxRect(ctx, px, py, 4, 4, (p % 3 === 0) ? '#fff59d' : '#ffffff');
+    // Calm sunlit pollen
+    for (var p = 0; p < 5; p++) {
+      var px = w - posMod(scrollX * 0.45 + time * (16 + p * 3) + p * 193, w + 40) + 20;
+      var py = groundY - 26 - (p * 27) % 120 + Math.sin(time * 3 + p) * 6;
+      pxRect(ctx, px, py, 4, 4, (p % 2 === 0) ? '#fff59d' : '#ffffff');
     }
   }
 
@@ -222,12 +222,12 @@
       pxRect(ctx, tx2 + 10, groundY - trunkH - 38, 12, 8, '#ffe082');
     }
 
-    // Falling swirling pixel autumn leaves
+    // Gentle falling pixel autumn leaves
     var fallCols = ['#ff6b35', '#ffd166', '#d62828', '#f77f00'];
-    for (var lf = 0; lf < 18; lf++) {
-      var lx = w - posMod(scrollX * 0.55 + time * (32 + (lf % 4) * 9) + lf * 97, w + 40) + 20;
-      var ly = posMod(time * (36 + (lf % 3) * 14) + lf * 47, groundY - 8);
-      lx += Math.sin(time * 3 + lf) * 10;
+    for (var lf = 0; lf < 9; lf++) {
+      var lx = w - posMod(scrollX * 0.50 + time * (28 + (lf % 4) * 7) + lf * 157, w + 40) + 20;
+      var ly = posMod(time * (32 + (lf % 3) * 12) + lf * 67, groundY - 8);
+      lx += Math.sin(time * 2.6 + lf) * 8;
       pxRect(ctx, lx, ly, 6, 4, fallCols[lf % fallCols.length]);
     }
   }
@@ -402,11 +402,11 @@
     // Near golden dunes
     drawPixelHills(ctx, w, groundY - 14, scrollX, 0.34, 16, 120, 8, '#d98829', '#f5b84c');
 
-    // Drifting golden sand motes
-    for (var s = 0; s < 16; s++) {
-      var sx = w - posMod(scrollX * 0.6 + time * (65 + (s % 4) * 18) + s * 83, w + 30) + 15;
-      var sy = groundY - 10 - (s * 17) % 130 + Math.sin(time * 5 + s) * 4;
-      pxRect(ctx, sx, sy, 4, 2, 'rgba(255, 240, 175, 0.75)');
+    // Calm drifting golden sand motes
+    for (var s = 0; s < 8; s++) {
+      var sx = w - posMod(scrollX * 0.55 + time * (52 + (s % 4) * 14) + s * 149, w + 30) + 15;
+      var sy = groundY - 12 - (s * 23) % 130 + Math.sin(time * 4 + s) * 4;
+      pxRect(ctx, sx, sy, 4, 2, 'rgba(255, 240, 175, 0.70)');
     }
   }
 
@@ -495,12 +495,12 @@
       }
     }
 
-    // Falling pixel snow (two parallax depths)
-    for (var sf = 0; sf < 28; sf++) {
+    // Gentle falling pixel snow (two parallax depths)
+    for (var sf = 0; sf < 14; sf++) {
       var depth = (sf % 2 === 0) ? 1 : 0.6;
-      var sx = w - posMod(scrollX * 0.35 * depth + time * (26 * depth) + sf * 73, w + 20) + 10;
-      var sy = posMod(time * (48 * depth + (sf % 3) * 10) + sf * 41, groundY);
-      sx += Math.sin(time * 2.5 + sf) * 6;
+      var sx = w - posMod(scrollX * 0.35 * depth + time * (24 * depth) + sf * 137, w + 20) + 10;
+      var sy = posMod(time * (42 * depth + (sf % 3) * 8) + sf * 59, groundY);
+      sx += Math.sin(time * 2.2 + sf) * 5;
       var sz = (depth === 1) ? 4 : 2;
       pxRect(ctx, sx, sy, sz, sz, depth === 1 ? '#ffffff' : '#bfeaff');
     }
@@ -602,10 +602,10 @@
       pxRect(ctx, ix + 12, iy - 10, 6, 10, '#59f2ff');
     }
 
-    // Floating stardust particles
-    for (var st = 0; st < 16; st++) {
-      var sx = w - posMod(scrollX * 0.5 + time * (24 + st * 2) + st * 89, w + 30) + 15;
-      var sy = groundY - 18 - (st * 23) % 140 + Math.sin(time * 3 + st) * 8;
+    // Calm floating stardust particles
+    for (var st = 0; st < 8; st++) {
+      var sx = w - posMod(scrollX * 0.45 + time * (20 + st * 2) + st * 151, w + 30) + 15;
+      var sy = groundY - 20 - (st * 31) % 140 + Math.sin(time * 2.5 + st) * 6;
       pxRect(ctx, sx, sy, 4, 4, (st % 2 === 0) ? '#7af7ff' : '#ff80f7');
     }
   }
@@ -644,10 +644,10 @@
       level: 1,
       name: 'Slunečná louka',
       subtitle: 'Klidný start • skákej i po obláčcích!',
-      miceGoal: 6,
-      speed: 235,
-      spawnIntervalMin: 1.55,
-      spawnIntervalMax: 2.35,
+      miceGoal: 15,
+      speed: 230,
+      spawnIntervalMin: 1.85,
+      spawnIntervalMax: 2.65,
       mouseIntervalMin: 1.15,
       mouseIntervalMax: 1.85,
       groundObstacles: ['bush', 'box', 'fence'],
@@ -665,16 +665,16 @@
       level: 2,
       name: 'Podzimní les',
       subtitle: 'Šustící listí a dřevěné lávky',
-      miceGoal: 8,
-      speed: 265,
-      spawnIntervalMin: 1.40,
-      spawnIntervalMax: 2.15,
+      miceGoal: 20,
+      speed: 255,
+      spawnIntervalMin: 1.70,
+      spawnIntervalMax: 2.45,
       mouseIntervalMin: 1.10,
       mouseIntervalMax: 1.80,
       groundObstacles: ['mushroom', 'stump', 'fence'],
       aerialObstacles: ['bird'],
-      aerialChance: 0.12,
-      doubleObstacleChance: 0.06,
+      aerialChance: 0.06,
+      doubleObstacleChance: 0,
       goldenMouseChance: 0.15,
       groundHeight: GROUND_HEIGHT,
       accentColor: '#f58b2a',
@@ -686,16 +686,16 @@
       level: 3,
       name: 'Noční město',
       subtitle: 'Klidná noc • střešní terasy a nebeská stezka',
-      miceGoal: 10,
-      speed: 295,
-      spawnIntervalMin: 1.28,
-      spawnIntervalMax: 2.00,
+      miceGoal: 25,
+      speed: 280,
+      spawnIntervalMin: 1.55,
+      spawnIntervalMax: 2.30,
       mouseIntervalMin: 1.05,
       mouseIntervalMax: 1.75,
       groundObstacles: ['trashcan', 'hydrant', 'box'],
       aerialObstacles: ['bat', 'plane'],
-      aerialChance: 0.18,
-      doubleObstacleChance: 0.10,
+      aerialChance: 0.09,
+      doubleObstacleChance: 0.06,
       goldenMouseChance: 0.16,
       groundHeight: GROUND_HEIGHT,
       accentColor: '#56c2ff',
@@ -707,16 +707,16 @@
       level: 4,
       name: 'Zlatá poušť',
       subtitle: 'Horké duny a pískovcové můstky',
-      miceGoal: 12,
-      speed: 325,
-      spawnIntervalMin: 1.18,
-      spawnIntervalMax: 1.88,
+      miceGoal: 30,
+      speed: 305,
+      spawnIntervalMin: 1.45,
+      spawnIntervalMax: 2.15,
       mouseIntervalMin: 1.00,
       mouseIntervalMax: 1.70,
       groundObstacles: ['cactus', 'rock', 'box'],
       aerialObstacles: ['bird'],
-      aerialChance: 0.22,
-      doubleObstacleChance: 0.15,
+      aerialChance: 0.11,
+      doubleObstacleChance: 0.09,
       goldenMouseChance: 0.17,
       groundHeight: GROUND_HEIGHT,
       accentColor: '#f5b027',
@@ -728,16 +728,16 @@
       level: 5,
       name: 'Zasněžené hory',
       subtitle: 'Polární záře a ledové římsy',
-      miceGoal: 14,
-      speed: 355,
-      spawnIntervalMin: 1.08,
-      spawnIntervalMax: 1.74,
+      miceGoal: 35,
+      speed: 330,
+      spawnIntervalMin: 1.35,
+      spawnIntervalMax: 2.05,
       mouseIntervalMin: 0.95,
       mouseIntervalMax: 1.65,
       groundObstacles: ['snowdrift', 'icicle', 'rock'],
       aerialObstacles: ['bird', 'plane'],
-      aerialChance: 0.25,
-      doubleObstacleChance: 0.18,
+      aerialChance: 0.13,
+      doubleObstacleChance: 0.12,
       goldenMouseChance: 0.19,
       groundHeight: GROUND_HEIGHT,
       accentColor: '#66f0ff',
@@ -749,16 +749,16 @@
       level: 6,
       name: 'Kouzelná galaxie',
       subtitle: 'Vesmírné ostrůvky a létající talíře',
-      miceGoal: 16,
-      speed: 385,
-      spawnIntervalMin: 1.00,
-      spawnIntervalMax: 1.62,
+      miceGoal: 40,
+      speed: 355,
+      spawnIntervalMin: 1.25,
+      spawnIntervalMax: 1.90,
       mouseIntervalMin: 0.92,
       mouseIntervalMax: 1.58,
       groundObstacles: ['crystal', 'rock', 'icicle'],
       aerialObstacles: ['ufo', 'bat'],
-      aerialChance: 0.28,
-      doubleObstacleChance: 0.22,
+      aerialChance: 0.15,
+      doubleObstacleChance: 0.14,
       goldenMouseChance: 0.22,
       groundHeight: GROUND_HEIGHT,
       accentColor: '#d96bff',
@@ -807,16 +807,16 @@
       level: lvl,
       name: tmpl.name,
       subtitle: 'Mistrovská výzva • Cyklus ' + cycle,
-      miceGoal: 16 + extra * 2,
-      speed: Math.min(465, 385 + extra * 14),
-      spawnIntervalMin: Math.max(0.84, 1.00 - extra * 0.025),
-      spawnIntervalMax: Math.max(1.38, 1.62 - extra * 0.03),
+      miceGoal: 40 + extra * 5,
+      speed: Math.min(430, 355 + extra * 12),
+      spawnIntervalMin: Math.max(0.98, 1.25 - extra * 0.03),
+      spawnIntervalMax: Math.max(1.50, 1.90 - extra * 0.04),
       mouseIntervalMin: Math.max(0.82, 0.92 - extra * 0.015),
       mouseIntervalMax: Math.max(1.38, 1.58 - extra * 0.02),
       groundObstacles: tmpl.groundObstacles.slice(),
       aerialObstacles: aerialObs,
-      aerialChance: Math.min(0.38, 0.28 + extra * 0.018),
-      doubleObstacleChance: Math.min(0.30, 0.22 + extra * 0.015),
+      aerialChance: Math.min(0.20, 0.15 + extra * 0.01),
+      doubleObstacleChance: Math.min(0.20, 0.14 + extra * 0.01),
       goldenMouseChance: Math.min(0.28, 0.22 + extra * 0.01),
       groundHeight: GROUND_HEIGHT,
       accentColor: tmpl.accentColor,

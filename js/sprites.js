@@ -31,6 +31,50 @@
     return c;
   }
 
+  function buildOutlinedSpriteCanvas(key, matrix, palette, outlineColor) {
+    if (spriteCache[key]) return spriteCache[key];
+    var h = matrix.length;
+    var w = matrix[0].length;
+    var c = document.createElement('canvas');
+    c.width = w + 2;
+    c.height = h + 2;
+    var g = c.getContext('2d');
+    g.imageSmoothingEnabled = false;
+
+    function isFilled(x, y) {
+      if (x < 0 || y < 0 || x >= w || y >= h) return false;
+      var ch = matrix[y][x];
+      return ch !== '.' && ch !== ' ' && !!palette[ch];
+    }
+
+    // 1px bright pixel contour directly around the silhouette (4-connected)
+    g.fillStyle = outlineColor;
+    for (var oy = -1; oy <= h; oy++) {
+      for (var ox = -1; ox <= w; ox++) {
+        if (isFilled(ox, oy)) continue;
+        if (isFilled(ox - 1, oy) || isFilled(ox + 1, oy) || isFilled(ox, oy - 1) || isFilled(ox, oy + 1)) {
+          g.fillRect(ox + 1, oy + 1, 1, 1);
+        }
+      }
+    }
+
+    // Draw sprite pixels inside the contour
+    for (var y = 0; y < h; y++) {
+      var row = matrix[y];
+      for (var x = 0; x < w; x++) {
+        var ch = row[x];
+        if (ch === '.' || ch === ' ') continue;
+        var col = palette[ch];
+        if (col) {
+          g.fillStyle = col;
+          g.fillRect(x + 1, y + 1, 1, 1);
+        }
+      }
+    }
+    spriteCache[key] = c;
+    return c;
+  }
+
   function drawCached(ctx, canvas, x, y, w, h) {
     ctx.save();
     ctx.imageSmoothingEnabled = false;
@@ -256,6 +300,23 @@
     ]
   };
 
+  var BOW_PALETTE = {
+    'K': '#4a0d26',
+    'P': '#ff4f93',
+    'L': '#ff9ec8',
+    'D': '#c42364',
+    'W': '#ffe8f3'
+  };
+
+  var BOW_MATRIX = [
+    '.KK...KK.',
+    'KLPKKKPLK',
+    'KWPKDKPWK',
+    'KPPKKKPPK',
+    '.KPK.KPK.',
+    '.KK...KK.'
+  ];
+
   function drawCatAccessory(ctx, x, y, w, h, accessory, animTime) {
     if (!accessory || accessory === 'none') return;
     ctx.save();
@@ -266,14 +327,11 @@
     var hy = Math.round(y - px * 0.5);
 
     if (accessory === 'bow') {
-      // Cute pink pixel bow between the ears
-      ctx.fillStyle = '#4a0d26';
-      ctx.fillRect(hx - px * 2, hy, px * 5, px * 3);
-      ctx.fillStyle = '#ff66a3';
-      ctx.fillRect(hx - px * 2 + 1, hy + 1, px * 2 - 1, px * 2);
-      ctx.fillRect(hx + px, hy + 1, px * 2 - 1, px * 2);
-      ctx.fillStyle = '#ffd1e6';
-      ctx.fillRect(hx, hy + 1, px, px * 2);
+      // Crisp 9x6 pixel-art ribbon bow neatly positioned near the cat's ear
+      var bowSprite = buildSpriteCanvas('acc_bow', BOW_MATRIX, BOW_PALETTE);
+      var bw = Math.round(px * 9);
+      var bh = Math.round(px * 6);
+      ctx.drawImage(bowSprite, Math.round(hx - bw * 0.45), Math.round(y - px * 1.6), bw, bh);
     } else if (accessory === 'crown') {
       // Golden pixel crown
       var cy = Math.round(y - px * 2.2);
@@ -462,58 +520,28 @@
     var t = animTime || 0;
     var frame = Math.floor(t * 10) % 2;
     var pal = isGolden ? MOUSE_GOLD_PALETTE : MOUSE_GRAY_PALETTE;
-    var key = (isGolden ? 'mouse_gold_' : 'mouse_gray_') + frame;
-    var sprite = buildSpriteCanvas(key, MOUSE_FRAMES[frame], pal);
+    var outlineCol = isGolden ? '#fff08a' : '#f7fff9';
+    var key = (isGolden ? 'mouse_gold_out_' : 'mouse_gray_out_') + frame;
+    var sprite = buildOutlinedSpriteCanvas(key, MOUSE_FRAMES[frame], pal, outlineCol);
 
-    // Unmistakable FRIENDLY collectible aura (so mice pop out from hazards & backgrounds!)
-    ctx.save();
-    var cx = x + w * 0.5;
-    var cy = y + h * 0.5;
-    var rad = Math.max(w, h) * (isGolden ? 0.72 : 0.62);
-    var pulse = 0.24 + 0.10 * Math.sin(t * 6);
-    ctx.fillStyle = isGolden
-      ? 'rgba(255, 224, 71, ' + (pulse + 0.12).toFixed(3) + ')'
-      : 'rgba(110, 255, 200, ' + pulse.toFixed(3) + ')';
-    ctx.beginPath();
-    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Crisp bright inner ring so it reads as a collectible in 50ms
-    ctx.strokeStyle = isGolden ? 'rgba(255, 245, 160, 0.85)' : 'rgba(180, 255, 225, 0.75)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(cx, cy, rad * 0.82, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-
-    drawCached(ctx, sprite, x, y, w, h);
+    // Draw slightly expanded by 1 sprite pixel so the contour wraps cleanly around the silhouette
+    var padX = Math.max(1, Math.round(w / 14));
+    var padY = Math.max(1, Math.round(h / 10));
+    drawCached(ctx, sprite, x - padX, y - padY, w + padX * 2, h + padY * 2);
 
     if (isGolden) {
       ctx.save();
       ctx.imageSmoothingEnabled = false;
-      var px = Math.max(2, Math.round(w / 10));
-      var phase = Math.floor(t * 8) % 4;
-      var sparkles = [
-        { ox: 0.12, oy: 0.08, p: 0 },
-        { ox: 0.88, oy: 0.10, p: 1 },
-        { ox: 0.52, oy: -0.14, p: 2 },
-        { ox: 0.94, oy: 0.74, p: 3 }
-      ];
-      for (var i = 0; i < sparkles.length; i++) {
-        var sp = sparkles[i];
-        var active = ((phase + sp.p) % 2) === 0;
-        var sx = Math.round(x + sp.ox * w);
-        var sy = Math.round(y + sp.oy * h);
-        ctx.fillStyle = active ? '#ffffff' : '#ffe45c';
-        ctx.fillRect(sx, sy, px, px);
-        if (active) {
-          ctx.fillStyle = 'rgba(255, 245, 160, 0.85)';
-          ctx.fillRect(sx - px, sy, px, px);
-          ctx.fillRect(sx + px, sy, px, px);
-          ctx.fillRect(sx, sy - px, px, px);
-          ctx.fillRect(sx, sy + px, px, px);
-        }
-      }
+      var px = Math.max(2, Math.round(w / 12));
+      var phase = Math.floor(t * 6) % 2;
+      var sx1 = Math.round(x + w * 0.14);
+      var sy1 = Math.round(y - px * 0.5);
+      var sx2 = Math.round(x + w * 0.88);
+      var sy2 = Math.round(y + h * 0.12);
+      ctx.fillStyle = phase === 0 ? '#ffffff' : '#ffe45c';
+      ctx.fillRect(sx1, sy1, px, px);
+      ctx.fillStyle = phase === 1 ? '#ffffff' : '#ffe45c';
+      ctx.fillRect(sx2, sy2, px, px);
       ctx.restore();
     }
   }
@@ -1257,6 +1285,233 @@
     drawCached(ctx, sprite, x, y, w, h);
   }
 
+  // =========================================================================
+  // COZY CAT HOUSE (Level 5 Tomcat Reunion), BURROW ENTRANCE & UNDERGROUND
+  // =========================================================================
+  var CAT_HOUSE_PALETTE = {
+    'K': '#26140c', // dark outline
+    'R': '#c94c38', // warm terracotta roof
+    'L': '#e87358', // bright roof highlight
+    'S': '#8f2d21', // roof shade
+    'B': '#7d4430', // chimney brick
+    'W': '#e6b87d', // warm wooden wall
+    'V': '#c49154', // wall plank shade
+    'T': '#6b3e22', // dark wood trim
+    'Y': '#ffe478', // glowing warm window
+    'H': '#fff7c2', // window bright shine
+    'D': '#241410', // cozy arched doorway
+    'M': '#d9534f'  // tiny welcome mat
+  };
+
+  var CAT_HOUSE_MATRIX = [
+    '......KK......KK........',
+    '.....KLRK....KLRK..KKK..',
+    '....KLRRRKKKKRRRSK.KBK..',
+    '...KLRRRRRRRRRRRSSKKBK..',
+    '..KLRRRRRRRRRRRRRSSKBK..',
+    '.KLRRRRRRRRRRRRRRRSSSK..',
+    'KLLLLLLLLLLLLLLLLLLLLSK.',
+    'KKKKKKKKKKKKKKKKKKKKKKKK',
+    '..KWWWWWWWWWWWWWWWWWWK..',
+    '..KWVWWKKKWWWWKKKWWVWK..',
+    '..KWWWKYYYKWWKDDDKWWWK..',
+    '..KWVWKHYHKWKDDDDDKVWK..',
+    '..KWWWKYYYKWKDDDDDKWWK..',
+    '..KWVWWKKKWWKDDDDDKVWK..',
+    '..KWWWWWWWWWKTDDDTKWWK..',
+    '..KWVWWWWWWWKTDDDTKVWK..',
+    '..KWWWWWWWWWKTDDDTKWWK..',
+    '..KTTTTTTTTTKMMMMMKTTK..',
+    '.KKKKKKKKKKKKKKKKKKKKKK.'
+  ];
+
+  function drawCatHouse(ctx, x, y, w, h, animTime) {
+    var t = animTime || 0;
+    var sprite = buildSpriteCanvas('cat_house_cozy', CAT_HOUSE_MATRIX, CAT_HOUSE_PALETTE);
+    drawCached(ctx, sprite, x, y, w, h);
+
+    // Gentle rising pixel chimney smoke puffs
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    var px = Math.max(3, Math.round(w / 24));
+    var chimX = Math.round(x + w * 0.83);
+    var chimY = Math.round(y + h * 0.03);
+    for (var i = 0; i < 3; i++) {
+      var phase = (t * 0.7 + i * 0.33) % 1;
+      var puffX = Math.round(chimX + Math.sin(phase * 5 + i) * px * 1.1);
+      var puffY = Math.round(chimY - phase * px * 6.5);
+      var alpha = (1 - phase) * 0.65;
+      var sz = Math.round(px * (1 + phase * 0.7));
+      ctx.fillStyle = 'rgba(255, 248, 235, ' + alpha.toFixed(3) + ')';
+      ctx.fillRect(puffX, puffY, sz, sz);
+    }
+    ctx.restore();
+  }
+
+  var BURROW_PALETTE = {
+    'K': '#24140b', // dark outline
+    'W': '#9e6234', // wooden hatch frame
+    'L': '#c9884f', // wood highlight
+    'D': '#170d08', // dark underground opening
+    'G': '#ffcf56', // warm lantern glow inside
+    'O': '#d98a2b', // soft orange glow
+    'R': '#754420'  // ladder rungs
+  };
+
+  var BURROW_MATRIX = [
+    '..KKKKKKKKKKKKKKKK..',
+    '.KLLLLLLLLLLLLLLLLK.',
+    'KWWKKKKKKKKKKKKKKWWK',
+    'KWWKDDDDDDDDDDDDKWWK',
+    'KWWKDDDRRRRRRDDDKWWK',
+    'KWWKDDDDDDDDDDDDKWWK',
+    'KWWKDDDRRRRRRDDDKWWK',
+    'KWWKDDDOOGGOODDDKWWK',
+    'KWWKDDDDGGGGDDDDKWWK',
+    'KKKKKKKKKKKKKKKKKKKK'
+  ];
+
+  function drawBurrowEntrance(ctx, x, y, w, h, animTime) {
+    var t = animTime || 0;
+    var sprite = buildSpriteCanvas('burrow_hatch', BURROW_MATRIX, BURROW_PALETTE);
+    drawCached(ctx, sprite, x, y, w, h);
+
+    // Subtle animated pixel down-arrow hovering above the hatch
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    var px = Math.max(2, Math.round(w / 22));
+    var cx = Math.round(x + w * 0.5);
+    var bob = Math.round(Math.sin(t * 5) * 3);
+    var ay = Math.round(y - px * 6.5) + bob;
+
+    // Dark outline
+    ctx.fillStyle = '#2b1608';
+    ctx.fillRect(cx - px * 1.5, ay - px, px * 3, px * 4);
+    ctx.fillRect(cx - px * 3.5, ay + px * 2, px * 7, px * 2);
+    ctx.fillRect(cx - px * 2.5, ay + px * 3, px * 5, px * 2);
+    ctx.fillRect(cx - px * 1.5, ay + px * 4, px * 3, px * 2);
+
+    // Warm gold arrow fill
+    ctx.fillStyle = '#ffe066';
+    ctx.fillRect(cx - px, ay, px * 2, px * 3);
+    ctx.fillRect(cx - px * 2.5, ay + px * 2.5, px * 5, px);
+    ctx.fillRect(cx - px * 1.5, ay + px * 3.5, px * 3, px);
+    ctx.fillRect(cx - px * 0.5, ay + px * 4.5, px, px);
+    ctx.restore();
+  }
+
+  function drawUndergroundScene(ctx, w, h, scrollX, time) {
+    var t = time || 0;
+    var groundH = 76;
+    var groundY = h - groundH;
+    var posMod = function (v, m) { return ((v % m) + m) % m; };
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+
+    // Calm warm dark cavern wall gradient
+    var grad = ctx.createLinearGradient(0, 0, 0, groundY);
+    grad.addColorStop(0, '#160d0a');
+    grad.addColorStop(0.5, '#261712');
+    grad.addColorStop(1, '#1c110d');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, groundY);
+
+    // Subtle parallax brick wall bands (calm, low contrast)
+    var brickW = 48;
+    var brickOff = posMod(scrollX * 0.25, brickW);
+    for (var row = 0; row < 8; row++) {
+      var by = 52 + row * 48;
+      if (by >= groundY) break;
+      var shift = (row % 2) * 24;
+      for (var bx = -brickOff - shift; bx < w + brickW; bx += brickW) {
+        ctx.fillStyle = '#2d1c16';
+        ctx.fillRect(Math.floor(bx), by, brickW - 4, 42);
+        ctx.fillStyle = '#36221b';
+        ctx.fillRect(Math.floor(bx) + 2, by + 2, brickW - 8, 4);
+      }
+    }
+
+    // Wooden tunnel support beams & cozy hanging lanterns spaced calmly every 240px
+    var beamPeriod = 240;
+    var beamOff = posMod(scrollX * 0.45, beamPeriod);
+    for (var sx = -beamOff; sx < w + beamPeriod; sx += beamPeriod) {
+      var ix = Math.floor(sx);
+      // Vertical timber post
+      ctx.fillStyle = '#3d2415';
+      ctx.fillRect(ix, 36, 16, groundY - 36);
+      ctx.fillStyle = '#52321e';
+      ctx.fillRect(ix + 2, 36, 4, groundY - 36);
+      // Angled timber bracket
+      ctx.fillStyle = '#472a19';
+      ctx.fillRect(ix - 12, 36, 40, 10);
+
+      // Warm hanging pixel lantern midway between beams
+      var lx = ix + Math.floor(beamPeriod * 0.5);
+      var ly = 54;
+      var glow = 0.13 + 0.03 * Math.sin(t * 3 + ix * 0.01);
+      ctx.fillStyle = 'rgba(255, 200, 100, ' + glow.toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.arc(lx, ly + 12, 54, 0, Math.PI * 2);
+      ctx.fill();
+      // Chain
+      ctx.fillStyle = '#594236';
+      ctx.fillRect(lx - 1, 32, 2, 16);
+      // Lantern cap & glowing glass
+      ctx.fillStyle = '#2b1a12';
+      ctx.fillRect(lx - 6, ly - 4, 12, 4);
+      ctx.fillRect(lx - 6, ly + 12, 12, 4);
+      ctx.fillRect(lx - 5, ly, 10, 12);
+      ctx.fillStyle = '#ffbe47';
+      ctx.fillRect(lx - 3, ly + 1, 6, 10);
+      ctx.fillStyle = '#fff5b8';
+      ctx.fillRect(lx - 1, ly + 3, 2, 6);
+    }
+
+    // Earthy tunnel ceiling with hanging pixel roots
+    ctx.fillStyle = '#120a07';
+    ctx.fillRect(0, 0, w, 32);
+    ctx.fillStyle = '#332016';
+    ctx.fillRect(0, 28, w, 10);
+    var rootPeriod = 84;
+    var rootOff = posMod(scrollX * 0.65, rootPeriod);
+    for (var rx = -rootOff; rx < w + rootPeriod; rx += rootPeriod) {
+      var rix = Math.floor(rx);
+      ctx.fillStyle = '#472c1d';
+      ctx.fillRect(rix + 8, 36, 4, 14);
+      ctx.fillRect(rix + 12, 46, 4, 8);
+      ctx.fillRect(rix + 44, 36, 4, 10);
+    }
+
+    // Cozy cobblestone tunnel floor (h - 76 .. h)
+    var tile = 36;
+    var gOff = posMod(scrollX, tile);
+    ctx.fillStyle = '#4a3529';
+    ctx.fillRect(0, groundY, w, 14);
+    ctx.fillStyle = '#694e3e';
+    ctx.fillRect(0, groundY, w, 4);
+    ctx.fillStyle = '#2b1d16';
+    ctx.fillRect(0, groundY + 14, w, groundH - 14);
+
+    for (var gx = -gOff; gx < w + tile; gx += tile) {
+      var igx = Math.floor(gx);
+      // Cobblestone pavers
+      ctx.fillStyle = '#5c4335';
+      ctx.fillRect(igx + 2, groundY + 4, 14, 8);
+      ctx.fillRect(igx + 18, groundY + 4, 16, 8);
+      ctx.fillStyle = '#7d5f4d';
+      ctx.fillRect(igx + 4, groundY + 4, 10, 2);
+      ctx.fillRect(igx + 20, groundY + 4, 12, 2);
+      // Lower earth stones
+      ctx.fillStyle = '#3b281f';
+      ctx.fillRect(igx + 4, groundY + 24, 16, 10);
+      ctx.fillRect(igx + 24, groundY + 28, 10, 8);
+      ctx.fillRect(igx + 10, groundY + 48, 14, 10);
+    }
+
+    ctx.restore();
+  }
+
   window.Catto.Sprites = {
     drawCat: drawCat,
     drawMouse: drawMouse,
@@ -1265,6 +1520,9 @@
     drawBouncePad: drawBouncePad,
     drawPowerup: drawPowerup,
     drawButterfly: drawButterfly,
-    drawHeart: drawHeart
+    drawHeart: drawHeart,
+    drawCatHouse: drawCatHouse,
+    drawBurrowEntrance: drawBurrowEntrance,
+    drawUndergroundScene: drawUndergroundScene
   };
 })();
