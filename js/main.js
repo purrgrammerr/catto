@@ -50,6 +50,7 @@
     var btnResume = document.getElementById('btnResume');
     var btnPauseRestart = document.getElementById('btnPauseRestart');
     var btnRestart = document.getElementById('btnRestart');
+    var btnJump = document.getElementById('btnJump');
 
     var lastRenderedLives = -1;
     var lastRenderedScore = -1;
@@ -237,19 +238,44 @@
       }
     });
 
-    // Pointer / Touch controls on canvas
-    canvas.addEventListener('pointerdown', function (e) {
-      e.preventDefault();
-      if (game.state === 'playing') {
-        game.jump();
-      }
-    });
+    // Pointer / Touch controls on canvas & dedicated mobile Jump Pad
+    var activeJumpPointerId = null;
 
-    window.addEventListener('pointerup', function () {
+    function handleJumpPress(e) {
+      e.preventDefault();
+      if (window.Catto.Audio && typeof window.Catto.Audio.unlock === 'function') {
+        window.Catto.Audio.unlock();
+      }
+      if (game.state !== 'playing') return;
+      activeJumpPointerId = e.pointerId;
+      if (btnJump && e.currentTarget === btnJump) {
+        btnJump.classList.add('pressed');
+      }
+      game.jump();
+    }
+
+    function handleJumpRelease(e) {
+      if (activeJumpPointerId !== null && e.pointerId !== undefined && e.pointerId !== activeJumpPointerId) {
+        return;
+      }
+      activeJumpPointerId = null;
+      if (btnJump) {
+        btnJump.classList.remove('pressed');
+      }
       if (game.state === 'playing') {
         game.releaseJump();
       }
-    });
+    }
+
+    canvas.addEventListener('pointerdown', handleJumpPress);
+    if (btnJump) {
+      btnJump.addEventListener('pointerdown', handleJumpPress);
+      btnJump.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    }
+    canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+    window.addEventListener('pointerup', handleJumpRelease);
+    window.addEventListener('pointercancel', handleJumpRelease);
 
     // Auto-pause if browser tab loses visibility while playing
     document.addEventListener('visibilitychange', function () {
