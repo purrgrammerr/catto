@@ -285,6 +285,31 @@
     return this.height - gh;
   };
 
+  GameEngine.prototype.resizeViewport = function (newW, newH) {
+    var w = Math.max(320, Math.round(newW || 960));
+    var h = Math.max(380, Math.round(newH || 540));
+    if (this.width === w && this.height === h) return;
+
+    var oldGroundY = this.getGroundY();
+    var distAboveGround = Math.max(0, oldGroundY - (this.cat.y + this.cat.h));
+
+    this.canvas.width = w;
+    this.canvas.height = h;
+    this.width = w;
+    this.height = h;
+
+    // Bigger, closer Flappy-Bird framing on narrow mobile screens (Desktop 960 stays 158!)
+    this.cat.x = w < 560 ? 64 : 158;
+    var newGroundY = this.getGroundY();
+    if (this.cat.onGround || this.state === 'start') {
+      this.cat.y = newGroundY - this.cat.h;
+    } else {
+      this.cat.y = Math.max(12, Math.min(newGroundY - this.cat.h, newGroundY - this.cat.h - distAboveGround));
+    }
+    this.tomcat.x = this.cat.x - (w < 560 ? 44 : 62);
+    this.tomcat.y = this.cat.y;
+  };
+
   GameEngine.prototype.startLoop = function () {
     if (this.rafId !== null) return;
     var self = this;
@@ -3726,10 +3751,10 @@
     var fadeOut = Math.min(1, t / 0.35);
     var alpha = Math.max(0, Math.min(1, Math.min(fadeIn, fadeOut)));
 
-    var bannerW = 460;
-    var bannerH = 74;
+    var bannerW = Math.min(460, this.width - 24);
+    var bannerH = this.width < 520 ? 64 : 74;
     var bx = Math.round((this.width - bannerW) * 0.5);
-    var by = 52;
+    var by = this.width < 520 ? 68 : 52;
 
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -3743,14 +3768,14 @@
     ctx.strokeRect(bx + 1.5, by + 1.5, bannerW - 3, bannerH - 3);
 
     ctx.textAlign = 'center';
-    ctx.font = 'bold 22px Consolas, "Courier New", monospace';
+    ctx.font = this.width < 520 ? 'bold 16px Consolas, "Courier New", monospace' : 'bold 22px Consolas, "Courier New", monospace';
     ctx.fillStyle = '#ffd95a';
-    ctx.fillText(this.levelBannerTitle, this.width * 0.5, by + 32);
+    ctx.fillText(this.levelBannerTitle, this.width * 0.5, by + (this.width < 520 ? 27 : 32));
 
     if (this.levelBannerSubtitle) {
-      ctx.font = '14px Consolas, "Courier New", monospace';
+      ctx.font = this.width < 520 ? '12px Consolas, "Courier New", monospace' : '14px Consolas, "Courier New", monospace';
       ctx.fillStyle = '#e5ebff';
-      ctx.fillText(this.levelBannerSubtitle, this.width * 0.5, by + 55);
+      ctx.fillText(this.levelBannerSubtitle, this.width * 0.5, by + (this.width < 520 ? 48 : 55));
     }
 
     ctx.restore();

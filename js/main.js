@@ -1100,8 +1100,31 @@
       }
     });
 
-    // Pointer / Touch controls on canvas & dedicated mobile Jump Pad
+    // Pointer / Touch controls on canvas (Flappy-Bird full-screen tap + swipe-down + mini-mode upper/lower steer!)
     var activeJumpPointerId = null;
+    var touchStartY = 0;
+    var touchSwipedDown = false;
+    var touchMiniSteerDir = null;
+
+    function isMiniModeActive() {
+      var st = game.getState();
+      return !!(st.skiActive || st.surfActive || st.balloonActive);
+    }
+
+    function applyTouchMiniSteer(clientY) {
+      var rect = canvas.getBoundingClientRect();
+      var relY = (clientY - rect.top) / Math.max(1, rect.height);
+      var dir = relY < 0.5 ? 'up' : 'down';
+      if (dir !== touchMiniSteerDir) {
+        if (touchMiniSteerDir && typeof game.setSkiSteer === 'function') {
+          game.setSkiSteer(touchMiniSteerDir, false);
+        }
+        touchMiniSteerDir = dir;
+        if (typeof game.setSkiSteer === 'function') {
+          game.setSkiSteer(dir, true);
+        }
+      }
+    }
 
     function handleJumpPress(e) {
       e.preventDefault();
@@ -1110,10 +1133,28 @@
       }
       if (game.state !== 'playing') return;
       activeJumpPointerId = e.pointerId;
-      if (btnJump && e.currentTarget === btnJump) {
-        btnJump.classList.add('pressed');
+      touchStartY = e.clientY;
+      touchSwipedDown = false;
+
+      if (isMiniModeActive()) {
+        applyTouchMiniSteer(e.clientY);
+        return;
       }
       game.jump();
+    }
+
+    function handleCanvasPointerMove(e) {
+      if (activeJumpPointerId === null || e.pointerId !== activeJumpPointerId) return;
+      if (game.state !== 'playing') return;
+      if (isMiniModeActive()) {
+        applyTouchMiniSteer(e.clientY);
+        return;
+      }
+      // Quick swipe down (>34px) drops cat off a platform cleanly without any button!
+      if (!touchSwipedDown && (e.clientY - touchStartY) > 34) {
+        touchSwipedDown = true;
+        game.dropDown();
+      }
     }
 
     function handleJumpRelease(e) {
@@ -1121,8 +1162,10 @@
         return;
       }
       activeJumpPointerId = null;
-      if (btnJump) {
-        btnJump.classList.remove('pressed');
+      touchSwipedDown = false;
+      if (touchMiniSteerDir && typeof game.setSkiSteer === 'function') {
+        game.setSkiSteer(touchMiniSteerDir, false);
+        touchMiniSteerDir = null;
       }
       if (game.state === 'playing') {
         game.releaseJump();
@@ -1130,39 +1173,38 @@
     }
 
     canvas.addEventListener('pointerdown', handleJumpPress);
-    if (btnJump) {
-      btnJump.addEventListener('pointerdown', handleJumpPress);
-      btnJump.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    }
-    if (btnDrop) {
-      btnDrop.addEventListener('pointerdown', function (e) {
-        e.preventDefault();
-        if (window.Catto.Audio && typeof window.Catto.Audio.unlock === 'function') {
-          window.Catto.Audio.unlock();
-        }
-        btnDrop.classList.add('pressed');
-        if (game.state === 'playing') {
-          game.dropDown();
-        }
-      });
-      btnDrop.addEventListener('pointerup', function () {
-        btnDrop.classList.remove('pressed');
-        if (typeof game.setSkiSteer === 'function') game.setSkiSteer('down', false);
-      });
-      btnDrop.addEventListener('pointercancel', function () {
-        btnDrop.classList.remove('pressed');
-        if (typeof game.setSkiSteer === 'function') game.setSkiSteer('down', false);
-      });
-      btnDrop.addEventListener('pointerleave', function () {
-        btnDrop.classList.remove('pressed');
-        if (typeof game.setSkiSteer === 'function') game.setSkiSteer('down', false);
-      });
-      btnDrop.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    }
+    canvas.addEventListener('pointermove', handleCanvasPointerMove);
     canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
     window.addEventListener('pointerup', handleJumpRelease);
     window.addEventListener('pointercancel', handleJumpRelease);
+
+    // Dynamic Flappy-Bird full-screen viewport sizing on mobile (Desktop 960x540 untouched!)
+    function syncResponsiveCanvas() {
+      if (typeof game.resizeViewport !== 'function') return;
+      var vw = window.innerWidth || 960;
+      var vh = window.innerHeight || 540;
+      if (vw <= 780 && vh > vw) {
+        // Portrait phone: narrower logical width (380) so cat is BIG & fills full height edge-to-edge!
+        var pW = 380;
+        var pH = Math.max(540, Math.min(840, Math.round(pW * (vh / vw))));
+        game.resizeViewport(pW, pH);
+      } else if (vh <= 520) {
+        // Landscape phone: full-bleed edge-to-edge with crisp large cat
+        var lH = 420;
+        var lW = Math.max(640, Math.min(960, Math.round(lH * (vw / vh))));
+        game.resizeViewport(lW, lH);
+      } else {
+        // Desktop PC: exact original 960x540 unchanged!
+        game.resizeViewport(960, 540);
+      }
+    }
+
+    syncResponsiveCanvas();
+    window.addEventListener('resize', syncResponsiveCanvas);
+    window.addEventListener('orientationchange', function () {
+      setTimeout(syncResponsiveCanvas, 120);
+    });
 
     // Auto-pause if browser tab loses visibility while playing
     document.addEventListener('visibilitychange', function () {
