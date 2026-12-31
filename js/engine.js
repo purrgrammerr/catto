@@ -3754,7 +3754,7 @@
     var bannerW = Math.min(460, this.width - 24);
     var bannerH = this.width < 520 ? 64 : 74;
     var bx = Math.round((this.width - bannerW) * 0.5);
-    var by = this.width < 520 ? 68 : 52;
+    var by = this.width < 520 ? 142 : 52;
 
     ctx.save();
     ctx.globalAlpha = alpha;
