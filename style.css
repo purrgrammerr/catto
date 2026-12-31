@@ -1129,6 +1129,51 @@ kbd {
   color: var(--gold);
 }
 
+/* Live Mini World Map embedded inside Game Over Card */
+.go-map-wrap {
+  margin: 8px 0 12px;
+  padding: 6px;
+  background: rgba(10, 14, 34, 0.72);
+  border: 2px solid #45559e;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.go-map-wrap:hover {
+  border-color: var(--gold);
+  transform: translateY(-1px);
+}
+
+.go-map-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: #e4e9ff;
+  margin-bottom: 5px;
+  padding: 0 2px;
+}
+
+.go-map-header strong {
+  color: var(--gold);
+}
+
+.go-map-hint {
+  color: #8cc8ff;
+  font-size: 10px;
+}
+
+.go-mini-map-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 1;
+  border-radius: 5px;
+  border: 1px solid rgba(101, 118, 214, 0.45);
+}
+
 .go-nudge {
   margin-bottom: 10px;
   padding: 6px 10px;

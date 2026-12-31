@@ -98,6 +98,7 @@
     var goTotalCoins = document.getElementById('goTotalCoins');
     var goCompletedList = document.getElementById('goCompletedList');
     var goNudge = document.getElementById('goNudge');
+    var goWorldMapWrap = document.getElementById('goWorldMapWrap');
     var goLevel = document.getElementById('goLevel');
     var goMice = document.getElementById('goMice');
     var goScore = document.getElementById('goScore');
@@ -374,6 +375,14 @@
           }
         }
         refreshCoinBadges();
+
+        if (goWorldMapWrap && window.Catto.WorldMap && typeof window.Catto.WorldMap.renderMini === 'function') {
+          var metaSnap = (window.Catto.Meta && typeof window.Catto.Meta.getState === 'function')
+            ? window.Catto.Meta.getState()
+            : null;
+          var reachedLvl = metaSnap && metaSnap.stats ? Math.max(st.level, metaSnap.stats.bestLevel || 0) : st.level;
+          window.Catto.WorldMap.renderMini(goWorldMapWrap, reachedLvl);
+        }
       }
     }
 
@@ -868,6 +877,15 @@
     }
     if (btnOpenMapOver) {
       btnOpenMapOver.addEventListener('click', openMap);
+    }
+    if (goWorldMapWrap) {
+      goWorldMapWrap.addEventListener('click', openMap);
+      goWorldMapWrap.addEventListener('keydown', function (e) {
+        if (e.code === 'Enter' || e.code === 'Space') {
+          e.preventDefault();
+          openMap();
+        }
+      });
     }
     if (btnCloseMap) {
       btnCloseMap.addEventListener('click', closeMap);

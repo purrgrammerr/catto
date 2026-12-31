@@ -1124,24 +1124,112 @@
         pxRect(ctx, fnx, fny, 3, 3, '#ffffff');
       }
     } else if (landmark === 'london') {
-      // DISTINCT UK LONDON: Big Ben + Tower Bridge twin towers + misty London skyline!
-      period = 360; start = Math.floor((scrollX * 0.20) / period) - 1;
+      // DISTINCT UK LONDON: Big Ben + Richly Textured Tower Bridge + Rotating London Eye!
+      period = 440; start = Math.floor((scrollX * 0.20) / period) - 1;
       for (i = start; i < start + Math.ceil(w / period) + 3; i++) {
         x = Math.floor(i * period - scrollX * 0.20);
-        // Big Ben clocktower
-        pxRect(ctx, x + 12, groundY - 154, 30, 154, '#c7a46b');
-        pxRect(ctx, x + 16, groundY - 180, 22, 26, '#38465e');
-        pxRect(ctx, x + 24, groundY - 194, 6, 16, '#ffd93d');
-        pxRect(ctx, x + 17, groundY - 140, 20, 20, '#fff7cc');
-        pxRect(ctx, x + 26, groundY - 138, 2, 10, '#1a1d2b');
-        pxRect(ctx, x + 26, groundY - 130, 8, 2, '#1a1d2b');
-        // Tower Bridge twin Gothic towers & blue suspension walkway
-        pxRect(ctx, x + 120, groundY - 118, 24, 118, '#b5a898');
-        pxRect(ctx, x + 124, groundY - 132, 16, 14, '#38465e');
-        pxRect(ctx, x + 210, groundY - 118, 24, 118, '#b5a898');
-        pxRect(ctx, x + 214, groundY - 132, 16, 14, '#38465e');
-        pxRect(ctx, x + 144, groundY - 96, 66, 8, '#3888d9');
-        pxRect(ctx, x + 90, groundY - 38, 174, 8, '#4a98e8');
+        // 1. Big Ben clocktower
+        pxRect(ctx, x + 8, groundY - 154, 30, 154, '#c7a46b');
+        pxRect(ctx, x + 10, groundY - 154, 4, 154, '#dec087');
+        pxRect(ctx, x + 32, groundY - 154, 4, 154, '#9c7c49');
+        pxRect(ctx, x + 12, groundY - 180, 22, 26, '#38465e');
+        pxRect(ctx, x + 20, groundY - 196, 6, 18, '#ffd93d');
+        pxRect(ctx, x + 13, groundY - 140, 20, 20, '#fff7cc');
+        pxRect(ctx, x + 22, groundY - 138, 2, 10, '#1a1d2b');
+        pxRect(ctx, x + 22, groundY - 130, 8, 2, '#1a1d2b');
+
+        // 2. Richly Textured Tower Bridge (Gothic sandstone towers, lit windows, iconic blue chains & cables!)
+        var t1x = x + 98;
+        var t2x = x + 196;
+        // Stone bridge piers at water/ground base
+        pxRect(ctx, t1x - 4, groundY - 36, 36, 36, '#877d72');
+        pxRect(ctx, t2x - 4, groundY - 36, 36, 36, '#877d72');
+        // Twin Gothic sandstone towers with masonry highlights & shadows
+        var towers = [t1x, t2x];
+        for (var tw = 0; tw < 2; tw++) {
+          var tx = towers[tw];
+          pxRect(ctx, tx, groundY - 122, 28, 122, '#bfb19d');
+          pxRect(ctx, tx + 2, groundY - 122, 5, 122, '#d9ccb8');
+          pxRect(ctx, tx + 22, groundY - 122, 6, 122, '#8f8270');
+          // Horizontal stone belt courses
+          pxRect(ctx, tx - 2, groundY - 96, 32, 4, '#6e6357');
+          pxRect(ctx, tx - 2, groundY - 64, 32, 4, '#6e6357');
+          pxRect(ctx, tx - 2, groundY - 40, 32, 4, '#595047');
+          // Dark slate pitched Gothic roof + corner turrets
+          pxRect(ctx, tx + 2, groundY - 136, 24, 14, '#36455e');
+          pxRect(ctx, tx + 6, groundY - 144, 16, 8, '#465878');
+          pxRect(ctx, tx + 11, groundY - 150, 6, 6, '#ffd93d');
+          pxRect(ctx, tx - 2, groundY - 130, 5, 10, '#2c394f');
+          pxRect(ctx, tx + 25, groundY - 130, 5, 10, '#2c394f');
+          // Lit Gothic windows on tower
+          pxRect(ctx, tx + 10, groundY - 114, 8, 10, '#ffe484');
+          pxRect(ctx, tx + 10, groundY - 84, 8, 12, '#ffe484');
+          pxRect(ctx, tx + 9, groundY - 56, 10, 14, '#242b3d');
+          pxRect(ctx, tx + 11, groundY - 54, 6, 10, '#3888e8');
+        }
+        // Iconic Tower Bridge BLUE upper walkways (twin steel lattice spans)
+        pxRect(ctx, t1x + 26, groundY - 106, 74, 5, '#54a6ff');
+        pxRect(ctx, t1x + 26, groundY - 101, 74, 6, '#2770c9');
+        for (var wx = t1x + 30; wx < t2x - 4; wx += 8) {
+          pxRect(ctx, wx, groundY - 106, 2, 11, '#8cc8ff');
+        }
+        // Iconic Tower Bridge BLUE roadway deck + bascule center trim
+        pxRect(ctx, x + 56, groundY - 38, 212, 5, '#54a6ff');
+        pxRect(ctx, x + 56, groundY - 33, 212, 6, '#2262b5');
+        pxRect(ctx, x + 56, groundY - 27, 212, 3, '#17427d');
+        // Curved BLUE suspension chains & vertical hanger rods on both outer spans
+        for (var s = 0; s < 6; s++) {
+          var frac = s / 5;
+          var dropL = Math.floor(frac * frac * 62);
+          var lx = t1x - 40 + s * 8;
+          var ly = groundY - 38 - (62 - dropL);
+          pxRect(ctx, lx, ly, 8, 4, '#54a6ff');
+          pxRect(ctx, lx + 3, ly + 4, 2, (groundY - 38) - (ly + 4), '#8cc8ff');
+          var dropR = Math.floor(frac * frac * 62);
+          var rx = t2x + 28 + s * 8;
+          var ry = groundY - 100 + dropR;
+          pxRect(ctx, rx, ry, 8, 4, '#54a6ff');
+          pxRect(ctx, rx + 3, ry + 4, 2, (groundY - 38) - (ry + 4), '#8cc8ff');
+        }
+
+        // 3. Rotating LONDON EYE Ferris Wheel (grounded A-frame + spokes + 12 glowing glass capsules!)
+        var eyeCx = x + 346;
+        var eyeCy = groundY - 94;
+        var eyeR = 64;
+        // Grounded steel A-frame support legs
+        for (var leg = 0; leg < 94; leg += 6) {
+          var spread = Math.floor((leg / 94) * 32);
+          pxRect(ctx, eyeCx - spread - 3, eyeCy + leg, 6, 7, '#647696');
+          pxRect(ctx, eyeCx + spread - 3, eyeCy + leg, 6, 7, '#4d5d7a');
+        }
+        // Wheel outer & inner steel rims + 12 slowly rotating spokes & glowing glass capsules
+        var rot = time * 0.22;
+        for (var seg = 0; seg < 24; seg++) {
+          var a = (seg / 24) * Math.PI * 2 + rot;
+          var ox = Math.round(eyeCx + Math.cos(a) * eyeR);
+          var oy = Math.round(eyeCy + Math.sin(a) * eyeR);
+          var ix = Math.round(eyeCx + Math.cos(a) * (eyeR - 6));
+          var iy = Math.round(eyeCy + Math.sin(a) * (eyeR - 6));
+          pxRect(ctx, ox - 2, oy - 2, 5, 5, '#d8e4f5');
+          pxRect(ctx, ix - 1, iy - 1, 3, 3, '#94a7c4');
+          if (seg % 2 === 0) {
+            // Radial spoke
+            for (var sp = 1; sp <= 4; sp++) {
+              var sx = Math.round(eyeCx + Math.cos(a) * (eyeR * sp / 5));
+              var sy = Math.round(eyeCy + Math.sin(a) * (eyeR * sp / 5));
+              pxRect(ctx, sx, sy, 2, 2, 'rgba(216, 228, 245, 0.55)');
+            }
+            // Glowing glass passenger capsule on outer rim
+            var capX = Math.round(eyeCx + Math.cos(a) * (eyeR + 5));
+            var capY = Math.round(eyeCy + Math.sin(a) * (eyeR + 5));
+            pxRect(ctx, capX - 4, capY - 3, 8, 6, '#36455e');
+            pxRect(ctx, capX - 3, capY - 2, 6, 4, '#8ce8ff');
+            pxRect(ctx, capX - 1, capY - 1, 2, 2, '#ffffff');
+          }
+        }
+        // Center hub
+        pxRect(ctx, eyeCx - 6, eyeCy - 6, 12, 12, '#36455e');
+        pxRect(ctx, eyeCx - 3, eyeCy - 3, 6, 6, '#ffe484');
       }
     } else if (landmark === 'nyc') {
       // DISTINCT USA: Statue of Liberty + Iconic Red Golden Gate Suspension Bridge + NYC Skyline!
@@ -2051,19 +2139,35 @@
     BG: true, AR: true, CL: true, ZA: true, AU: true, NZ: true, US: true
   };
 
-  var LANDLOCKED_COUNTRIES = {
-    CZ: true, SK: true, CH: true, AT: true, HU: true, NP: true, SPACE: true
+  // Classic warm/beach SURF countries ONLY (excluded GB, northern/cold seas, and landlocked nations!)
+  var SURF_COUNTRIES = {
+    IT: true, ES: true, PT: true, GR: true, HR: true, FR: true,
+    US: true, MX: true, BR: true, PE: true, CL: true, CO: true, CU: true,
+    AU: true, NZ: true, ID: true, PH: true, TH: true, VN: true,
+    ZA: true, MA: true, TR: true, JP: true
   };
 
   var LEVELS = COUNTRY_SPECS.map(function (spec, idx) {
     var lvl = idx + 1;
     var renderers = createCountryRenderer(spec);
     var t50 = Math.min(1, (lvl - 1) / 49);
-    var speed = Math.min(465, Math.round(240 + t50 * 225));
-    var spawnMin = Math.max(0.90, Number((1.65 - t50 * 0.75).toFixed(2)));
-    var spawnMax = Math.max(1.45, Number((2.45 - t50 * 1.00).toFixed(2)));
-    var aerialChance = (lvl === 1 || spec.aObs.length === 0) ? 0 : Math.min(0.24, Number((0.05 + ((lvl - 2) / 48) * 0.19).toFixed(3)));
-    var doubleChance = (lvl <= 2) ? 0 : Math.min(0.24, Number((0.05 + ((lvl - 3) / 47) * 0.19).toFixed(3)));
+    // Harder challenge kicking in noticeably from Level 10+!
+    var hardFactor = lvl >= 10 ? Math.min(1, (lvl - 9) / 41) : 0;
+    var speed = lvl < 10
+      ? Math.round(240 + ((lvl - 1) / 8) * 65)
+      : Math.min(540, Math.round(325 + hardFactor * 215));
+    var spawnMin = lvl < 10
+      ? Number((1.65 - ((lvl - 1) / 8) * 0.40).toFixed(2))
+      : Math.max(0.62, Number((1.06 - hardFactor * 0.44).toFixed(2)));
+    var spawnMax = lvl < 10
+      ? Number((2.45 - ((lvl - 1) / 8) * 0.55).toFixed(2))
+      : Math.max(1.05, Number((1.65 - hardFactor * 0.60).toFixed(2)));
+    var aerialChance = (lvl === 1 || spec.aObs.length === 0)
+      ? 0
+      : (lvl < 10
+        ? Number((0.05 + ((lvl - 2) / 7) * 0.11).toFixed(3))
+        : Math.min(0.34, Number((0.20 + hardFactor * 0.14).toFixed(3))));
+    var doubleChance = 0;
     // Longer scenic travel per country: L1=36, L2=40, L3=44, L4=48, L5=52, smoothly up to 85
     var miceGoal = (lvl <= 5) ? (36 + (lvl - 1) * 4) : Math.min(85, 52 + (lvl - 5) * 3);
 
@@ -2076,7 +2180,7 @@
       lon: spec.lon,
       isMountain: !!spec.isMountain,
       isWineRegion: !!WINE_COUNTRIES[spec.code],
-      isCoastal: !LANDLOCKED_COUNTRIES[spec.code],
+      isCoastal: !!SURF_COUNTRIES[spec.code],
       miceGoal: miceGoal,
       speed: speed,
       spawnIntervalMin: spawnMin,

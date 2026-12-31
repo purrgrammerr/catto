@@ -1052,8 +1052,96 @@
     }
   }
 
+  function renderMini(containerEl, bestLevel) {
+    if (!containerEl) return;
+    containerEl.innerHTML = '';
+
+    var countries = getWorldCountries();
+    var totalCount = countries.length;
+    var reached = Math.max(0, Math.min(totalCount, Math.floor(Number(bestLevel) || 0)));
+
+    var header = document.createElement('div');
+    header.className = 'go-map-header';
+    header.innerHTML = '<span>🗺 Procestováno: <strong>' + reached + ' / ' + totalCount + '</strong> zemí</span><span class="go-map-hint">Klikni pro zvětšení ↗</span>';
+    containerEl.appendChild(header);
+
+    var svg = createSvgEl('svg', {
+      viewBox: '0 0 ' + MAP_W + ' ' + MAP_H,
+      class: 'world-map-svg go-mini-map-svg',
+      role: 'img',
+      'aria-label': 'Procestovaná mapa světa'
+    });
+
+    var defs = createSvgEl('defs', {});
+    var oceanGrad = createSvgEl('linearGradient', { id: 'cattoMiniOcean', x1: '0%', y1: '0%', x2: '0%', y2: '100%' });
+    oceanGrad.appendChild(createSvgEl('stop', { offset: '0%', 'stop-color': '#cce8f4' }));
+    oceanGrad.appendChild(createSvgEl('stop', { offset: '100%', 'stop-color': '#93c5e0' }));
+    defs.appendChild(oceanGrad);
+
+    for (var f = 0; f < countries.length; f++) {
+      var fc = countries[f];
+      if (fc.level > reached) continue;
+      var dataUrl = getPaintedFlagDataUrl(fc.countryCode);
+      if (dataUrl) {
+        var pat = createSvgEl('pattern', {
+          id: 'wm-mini-flag-' + fc.countryCode,
+          patternContentUnits: 'objectBoundingBox',
+          width: '1',
+          height: '1'
+        });
+        var img = createSvgEl('image', {
+          href: dataUrl,
+          x: '0',
+          y: '0',
+          width: '1',
+          height: '1',
+          preserveAspectRatio: 'xMidYMid slice'
+        });
+        img.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', dataUrl);
+        pat.appendChild(img);
+        defs.appendChild(pat);
+      }
+    }
+    svg.appendChild(defs);
+
+    svg.appendChild(createSvgEl('rect', { x: 0, y: 0, width: MAP_W, height: MAP_H, fill: 'url(#cattoMiniOcean)' }));
+
+    for (var b = 0; b < BASE_LANDMASSES.length; b++) {
+      svg.appendChild(createSvgEl('path', {
+        d: ringToSmoothPath(BASE_LANDMASSES[b]),
+        fill: '#e8e2d5',
+        stroke: '#8a939e',
+        'stroke-width': 0.9,
+        'stroke-linejoin': 'round',
+        'vector-effect': 'non-scaling-stroke'
+      }));
+    }
+
+    for (var ci = 0; ci < countries.length; ci++) {
+      var c = countries[ci];
+      var rings = COUNTRY_SHAPES[c.countryCode];
+      if (!rings || rings.length === 0) continue;
+      var unlocked = c.level <= reached;
+      var dStr = '';
+      for (var r = 0; r < rings.length; r++) {
+        dStr += (r > 0 ? ' ' : '') + ringToSmoothPath(rings[r]);
+      }
+      svg.appendChild(createSvgEl('path', {
+        d: dStr,
+        fill: unlocked ? ('url(#wm-mini-flag-' + c.countryCode + ')') : '#f2ede2',
+        stroke: unlocked ? '#2c3545' : '#7b8594',
+        'stroke-width': unlocked ? 1.3 : 0.8,
+        'stroke-linejoin': 'round',
+        'vector-effect': 'non-scaling-stroke'
+      }));
+    }
+
+    containerEl.appendChild(svg);
+  }
+
   global.Catto.WorldMap = {
     render: render,
+    renderMini: renderMini,
     project: project,
     COUNTRY_SHAPES: COUNTRY_SHAPES
   };

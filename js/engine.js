@@ -2266,8 +2266,10 @@
     var speed = cfg.speed || 270;
     var groundY = this.getGroundY();
 
-    // Ensure guaranteed jumpable horizontal spacing from the rightmost obstacle
-    var minGapPx = Math.max(340, speed * 1.02);
+    // Ensure guaranteed jumpable horizontal spacing (tighter & more exciting from Level 10+!)
+    var minGapPx = this.level >= 10
+      ? Math.max(285, speed * 0.82)
+      : Math.max(340, speed * 1.02);
     var rightmostX = -9999;
     for (var i = 0; i < this.obstacles.length; i++) {
       var o = this.obstacles[i];
